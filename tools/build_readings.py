@@ -38,7 +38,10 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 DATA = os.path.join(ROOT, "data")
 
-ROM = r"D:\Wu\Chrome\wugniu_suwu-main\wugniu_suwu-main\wugniu_suwu_romazy.dict.yaml"
+from source_paths import resolve_rom  # noqa: E402
+
+#: 詞組碼表（倉庫快照 refs/wuphin/；缺失即中止，見 source_paths.py）
+ROM = resolve_rom()
 
 SYL_RE = re.compile(r"[a-z]+[0-9]?")
 
@@ -173,6 +176,9 @@ def main():
 
     word_codes = read_word_codes(ROM)
     print("詞庫讀入:", len(word_codes), "條")
+    if not word_codes:
+        sys.exit(f"詞組碼表讀入 0 條（{ROM}），建置中止："
+                 "不可用空表把 words.json 塌成只剩常見實詞。")
 
     # ---------------- ① 逐字預設音 ----------------
     # 規則（使用者 2026-10-22）：註記為「上海又音」的讀音一律不作為默認輸出音。

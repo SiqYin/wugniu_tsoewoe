@@ -37,7 +37,10 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 DATA = os.path.join(ROOT, "data")
 
-SRC = r"D:\Wu\Chrome\wugniu_suwu-main\wugniu_suwu-main"
+from source_paths import resolve_src  # noqa: E402
+
+#: 詞庫來源目錄（倉庫快照 refs/wuphin/；缺失即中止，見 source_paths.py）
+SRC = resolve_src()
 
 VOCAB_FILES = (
     ("wuphin.word.dict.yaml", "word"),
@@ -181,6 +184,9 @@ def main():
 
     for filename, category in VOCAB_FILES:
         rows = read_rows(os.path.join(SRC, filename))
+        if not rows:
+            sys.exit(f"詞庫 {filename} 讀入 0 條（{SRC}），建置中止："
+                     "不可用殘缺詞表覆蓋 lexicon.json。")
         kept = 0
         for text, _code in rows:
             if not (2 <= len(text) <= MAX_WORD_CHARS):
