@@ -1,14 +1,14 @@
 {
 "source":"https://siqyin.github.io/wugniu_zyinzozin/",
 "db_url":"https://siqyin.github.io/wugniu_zyinzozin/data/DB_suhu.json",
-"db_sha256":"248e493a5b438b4815e5f84cfba497dc215c01b633b3047a8bedcb7ad7a960b8",
+"db_sha256":"7afd99a78b4b2cd9952bb5e614aaffc20c90a302540e406a493ee4f5679c8b8a",
 "s2t_sha256":"3602d5a9c675d9bf90baa58f5a39081517c2eb05531c11a27f777325e4f4ea18",
 "pos_sha256":"078c3729503f7afac7ca1bf147a5268f8a15c5818d80bdf7c5beb92f7142a387",
 "stats":{
-"records":8301,
-"single_chars":8298,
+"records":8302,
+"single_chars":8299,
 "multi_char_entries":3,
-"readings":9934,
+"readings":9935,
 "distinct_tone_syllables":1201,
 "distinct_base_syllables":572,
 "positions":1200,
@@ -27,5 +27,5 @@
 "orphan_pos":[],
 "lexicon_words":32486
 },
-"upstream_sig":"1254887|Wed, 02 Dec 2026 12:57:03 GMT"
+"upstream_sig":"1255024|Wed, 02 Dec 2026 13:05:18 GMT"
 }
