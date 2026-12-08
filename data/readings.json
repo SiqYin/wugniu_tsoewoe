@@ -11616,6 +11616,15 @@
 "source":"db-order",
 "excluded_sh":[]
 },
+"孕":{
+"order":[
+"iun3",
+"yun6"
+],
+"chosen":"iun3",
+"source":"db-order",
+"excluded_sh":[]
+},
 "捧":{
 "order":[
 "phon3",
