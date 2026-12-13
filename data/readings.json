@@ -4766,6 +4766,15 @@
 "source":"db-order",
 "excluded_sh":[]
 },
+"鄠":{
+"order":[
+"wu6",
+"ghou6"
+],
+"chosen":"wu6",
+"source":"db-order",
+"excluded_sh":[]
+},
 "烏":{
 "order":[
 "u1",
