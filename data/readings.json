@@ -7673,6 +7673,15 @@
 "source":"db-order",
 "excluded_sh":[]
 },
+"吽":{
+"order":[
+"heu1",
+"heu5"
+],
+"chosen":"heu1",
+"source":"db-order",
+"excluded_sh":[]
+},
 "厚":{
 "order":[
 "gheu6",
