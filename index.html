@@ -214,7 +214,7 @@ h2::before{
   border-radius:999px;height:34px;padding:0 16px;
   display:inline-flex;align-items:center;justify-content:center;
   cursor:pointer;white-space:nowrap;overflow:hidden;
-  transition:color .3s var(--ease-soft), transform .2s var(--ease-spring), box-shadow .25s, background .3s;
+  transition:color .3s var(--ease-soft), opacity .25s, transform .2s var(--ease-spring), box-shadow .25s, background .3s;
 }
 .mode-btn:hover{color:var(--md-on-surface);}
 .mode-btn.on{color:var(--md-on-primary);}
@@ -232,12 +232,15 @@ h2::before{
 .mode-btn.huhe.on{background:var(--md-primary-container);color:var(--md-on-primary-container);box-shadow:var(--shadow-1);}
 .mode-btn.huhe.on #huheCur{color:var(--md-on-primary-container);}
 .huhe-menu{
-  display:none;position:absolute;top:calc(100% + 6px);left:0;z-index:120;min-width:190px;
+  position:absolute;top:calc(100% + 6px);left:0;z-index:120;min-width:190px;
   padding:6px;background:var(--md-surface-container-lowest);
   border:1px solid rgba(194,199,207,.42);border-radius:18px;
   box-shadow:0 12px 34px rgba(16,32,54,.18);
+  opacity:0;visibility:hidden;pointer-events:none;transform:translateY(-6px) scale(.97);
+  transform-origin:top left;
+  transition:opacity .2s var(--ease-soft),transform .26s var(--ease-spring),visibility .2s;
 }
-.huhe-menu.on{display:block;animation:pop-in .22s var(--ease-spring) both;}
+.huhe-menu.on{opacity:1;visibility:visible;pointer-events:auto;transform:none;}
 .huhe-menu button{
   display:block;width:100%;text-align:left;font-family:inherit;font-size:.86rem;font-weight:600;
   padding:9px 14px;background:none;border:0;border-radius:999px;cursor:pointer;color:var(--md-on-surface);
@@ -261,7 +264,7 @@ textarea#src::placeholder{color:var(--md-on-surface-variant);opacity:.68;}
   background:var(--md-surface-container-low);border:2px solid var(--md-primary);
   border-radius:22px;word-break:break-word;box-shadow:0 0 0 4px rgba(45,95,139,.10);
 }
-#segview.on{display:block;}
+#segview.on{display:block;animation:view-in .3s var(--ease-soft) both;}
 #segview .seg{display:inline-block;padding:0 1px;border-radius:4px;position:relative;}
 #segview .sepmark{
   display:inline-block;color:var(--segbar);font-weight:700;cursor:grab;
@@ -380,6 +383,7 @@ textarea#src::placeholder{color:var(--md-on-surface-variant);opacity:.68;}
 #pop .row{
   display:flex;gap:10px;padding:9px 12px;cursor:pointer;align-items:baseline;
   border-left:3px solid transparent;flex-wrap:wrap;border-radius:14px;
+  transition:background .18s var(--ease-soft),border-color .18s var(--ease-soft);
 }
 #pop .row:hover{background:var(--md-surface-container-low);}
 #pop .row.sel{background:var(--md-primary-container);border-left-color:var(--md-primary);}
@@ -446,7 +450,9 @@ footer a:hover{text-decoration:underline;}
   font-family:inherit;font-size:.84rem;font-weight:700;border-radius:999px;
   padding:9px 18px;cursor:pointer;border:0;background:var(--md-surface-container-high);
   color:var(--md-on-surface);
+  transition:background .22s var(--ease-soft),color .22s,transform .16s var(--ease-spring);
 }
+#cfm button:active{transform:scale(.96);}
 #cfm button:hover{background:var(--md-surface-container);}
 #cfm .cfm-yes{background:var(--md-primary);color:#fff;box-shadow:0 2px 9px rgba(45,95,139,.28);}
 #cfm .cfm-yes:hover{background:#264f77;color:#fff;}
@@ -459,6 +465,7 @@ footer a:hover{text-decoration:underline;}
 }
 @keyframes ripple-out{to{transform:scale(1);opacity:0;}}
 @keyframes pop-in{from{opacity:0;transform:translateY(8px) scale(.96);}to{opacity:1;transform:none;}}
+@keyframes view-in{from{opacity:0;transform:translateY(5px);}to{opacity:1;transform:none;}}
 
 /* ───── Responsive ───── */
 @media (max-width:999px){
@@ -673,12 +680,12 @@ wu:{
   h1:'吳語拼音轉換器',
   lang_name:'吳語',
   suhu_name:'蘇滬混合腔', wu_lang:'吳語',
-  sub:'輸入漢字，輸出吳語讀音。五種方言可選：蘇滬混合腔、清末蘇州話、蘇州話、上海話、蘇州評彈。字音即時取自字音站，本頁不自行推導。',
+  sub:'輸入漢字，輸出吳語讀音。五種方言可選：蘇滬混合腔、清末蘇州話、上海話、蘇州話、蘇州評彈音。字音即時取自字音站，本頁不自行推導。',
   m_han:'漢字拼音對照', m_py:'僅拼音',
   o_tone:'輸出帶調拼音', o_rom:'輸出拼音文',
   o_chars:'輸出字音',
   dialect:'方言：', dl_suhu:'蘇滬混合腔', dl_qingmo:'清末蘇州話',
-  dl_suzhou:'蘇州話', dl_shanghai:'上海話', dl_pingtan:'蘇州評彈',
+  dl_suzhou:'蘇州話', dl_shanghai:'上海話', dl_pingtan:'蘇州評彈音',
   dl_note:'五種方言各自獨立轉換，互不混用；此四種參考方言的字音原樣取自字音站。',
   go:'轉換', clear:'清空', copy:'複製結果',
   hint:'支援繁體與簡體；標點與換行會切分句子。',
@@ -706,12 +713,12 @@ en:{
   h1:'Wu Language Romanizer',
   lang_name:'Wu language',
   suhu_name:'common language', wu_lang:'Wu language',
-  sub:'Enter Han characters to get their Wu language readings. Five dialects: common language, Late Qing Suzhounese, Suzhounese, Shanghainese, Pingtan pronunciation. Readings come from the pronunciation database; nothing is derived here.',
+  sub:'Enter Han characters to get their Wu language readings. Five dialects: common language, Late Qing Suzhounese, Shanghainese, Suzhounese, pingtan pronunciation. Readings come from the pronunciation database; nothing is derived here.',
   m_han:'Han + romanization', m_py:'Romanization only',
   o_tone:'With tone numbers', o_rom:'Orthographic romanization',
   o_chars:'Show readings',
   dialect:'Dialect: ', dl_suhu:'common language', dl_qingmo:'Late Qing Suzhounese',
-  dl_suzhou:'Suzhounese', dl_shanghai:'Shanghainese', dl_pingtan:'Pingtan pronunciation',
+  dl_suzhou:'Suzhounese', dl_shanghai:'Shanghainese', dl_pingtan:'pingtan pronunciation',
   dl_note:'Each dialect converts independently; the four reference dialects take readings verbatim from the pronunciation site.',
   go:'Convert', clear:'Clear', copy:'Copy result',
   hint:'Traditional and simplified characters both work; punctuation and line breaks split sentences.',
@@ -726,7 +733,7 @@ en:{
   alt_label:'Simplified for: ',
   var_hint:'Blue = multiple readings (or multiple traditional forms); click to choose. Red = not found in this dialect.',
   note_untone:'toneless reading', note_choosing:'Click the character to pick among all readings.',
-  huhe:'Hu/He finals', huhe_default:'Su-Hu default', huhe_hu:'All Hu', huhe_he:'All He',
+  huhe:'Hu/He finals', huhe_default:'Common language default', huhe_hu:'All Hu', huhe_he:'All He',
   huhe_hint:'Hu [uᵝ] and He [əuᵝ] are free variants of one phoneme. This overrides per-character defaults.',
   confirm:'Confirm', cancel:'Cancel',
   copy_line:'Copy', copy_all:'Copy all', copy_py:'Copy romanization',
@@ -738,13 +745,13 @@ en:{
 ja:{
   h1:'呉越語ローマ字変換器',
   lang_name:'呉越語',
-  suhu_name:'呉越共通語', wu_lang:'呉越語',
-  sub:'漢字を入力すると呉越語の読みを出力します。方言は五種：呉越共通語・清末蘇州語・蘇州語・上海語・蘇州評弾。字音は字音サイトのデータによるもので、本ページでは推導しません。',
+  suhu_name:'共通語', wu_lang:'呉越語',
+  sub:'漢字を入力すると呉越語の読みを出力します。方言は五種：共通語・清代末期の蘇州語・上海語・蘇州語・蘇州評弾音。字音は字音サイトのデータによるもので、本ページでは推導しません。',
   m_han:'漢字＋ローマ字', m_py:'ローマ字のみ',
   o_tone:'声調数字つき', o_rom:'正書法ローマ字',
   o_chars:'字音を表示',
-  dialect:'方言：', dl_suhu:'呉越共通語', dl_qingmo:'清末蘇州語',
-  dl_suzhou:'蘇州語', dl_shanghai:'上海語', dl_pingtan:'蘇州評弾',
+  dialect:'方言：', dl_suhu:'共通語', dl_qingmo:'清代末期の蘇州語',
+  dl_suzhou:'蘇州語', dl_shanghai:'上海語', dl_pingtan:'蘇州評弾音',
   dl_note:'五つの方言はそれぞれ独立に変換します。参考方言の字音は字音サイトのままです。',
   go:'変換', clear:'クリア', copy:'結果をコピー',
   hint:'繁体字・簡体字ともに対応。句読点と改行で文を区切ります。',
@@ -759,7 +766,7 @@ ja:{
   alt_label:'簡体字：',
   var_hint:'青字は多音字（または複数の繁体字候補）です。クリックで選べます。赤字はこの方言に未収録の字です。',
   note_untone:'声調なしの読み', note_choosing:'文字をクリックすると全ての読みから選べます。',
-  huhe:'湖韻／河韻の扱い', huhe_default:'蘇滬混合腔デフォルト', huhe_hu:'全て湖韻', huhe_he:'全て河韻',
+  huhe:'湖韻／河韻の扱い', huhe_default:'共通語デフォルト', huhe_hu:'全て湖韻', huhe_he:'全て河韻',
   huhe_hint:'湖韻〔uᵝ〕と河韻〔əuᵝ〕は同一音素の自由変異です。この設定は字ごとの既定読みより優先されます。',
   confirm:'確認', cancel:'キャンセル',
   copy_line:'コピー', copy_all:'全文コピー', copy_py:'ローマ字をコピー',
@@ -794,7 +801,7 @@ function applyLang(){
   syncHuheUI();
   syncDialectUI();
   renderRules();
-  if(typeof refreshBubbles==='function') requestAnimationFrame(function(){ refreshBubbles(false); });
+  if(typeof refreshBubbles==='function') requestAnimationFrame(function(){ refreshBubbles(window.__bubblesReady===true); });
   if(document.getElementById('out').dataset.done==='1') doConvert();
 }
 /* ============================ 語言切換（照搬字音站/韻圖站機制） ============================
@@ -908,16 +915,16 @@ function setMode(m){
   mode=m;
   document.querySelectorAll('[data-mode]').forEach(function(b){
     b.classList.toggle('on',b.dataset.mode===m); });
-  if(typeof refreshBubbles==='function') refreshBubbles(true);
   updateSegVisibility();
+  if(typeof refreshBubbles==='function') requestAnimationFrame(function(){ refreshBubbles(window.__bubblesReady===true); });
   if(document.getElementById('out').dataset.done==='1') doConvert();
 }
 function setOut(o){
   outMode=o;
   document.querySelectorAll('[data-out]').forEach(function(b){
     b.classList.toggle('on',b.dataset.out===o); });
-  if(typeof refreshBubbles==='function') refreshBubbles(true);
   updateSegVisibility();
+  if(typeof refreshBubbles==='function') requestAnimationFrame(function(){ refreshBubbles(window.__bubblesReady===true); });
   if(document.getElementById('out').dataset.done==='1') doConvert();
 }
 function needSeg(){ return outMode==='rom'; }
@@ -1043,8 +1050,8 @@ function pickDialect(code){
   document.querySelectorAll('[data-dl]').forEach(function(b){
     b.classList.toggle('on', b.dataset.dl===code);
   });
-  if(typeof refreshBubbles==='function') refreshBubbles(true);
   syncDialectUI();
+  if(typeof refreshBubbles==='function') requestAnimationFrame(function(){ refreshBubbles(window.__bubblesReady===true); });
   loadDialect(code).then(function(){
     if(needSeg()) renderSegEditor();
     if(document.getElementById('out').dataset.done==='1') doConvert();
@@ -2170,15 +2177,10 @@ function refreshBubbles(animate){
 }
 function initBubbles(){
   refreshBubbles(false);
+  window.__bubblesReady=true;
   if(document.fonts&&document.fonts.ready) document.fonts.ready.then(function(){ refreshBubbles(false); });
   window.addEventListener('resize', function(){ refreshBubbles(false); });
   window.addEventListener('load', function(){ refreshBubbles(false); });
-  if(window.ResizeObserver){
-    var obs=new ResizeObserver(function(){ refreshBubbles(false); });
-    var lm=document.getElementById('langMenu'); if(lm) obs.observe(lm);
-    document.querySelectorAll('.seg-group').forEach(function(g){ obs.observe(g); });
-    var dr=document.getElementById('dialectRow'); if(dr) obs.observe(dr);
-  }
   document.addEventListener('pointerdown', function(e){
     if(e.pointerType==='mouse' && e.button!==0) return;
     var host=e.target.closest ? e.target.closest('.go,.ghost,.outbar button,.lang-menu-item,.mode-btn,.dl-btn,.huhe-menu button,#cfm button,#pop .ph .close,.sentcopy') : null;
