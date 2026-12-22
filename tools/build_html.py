@@ -99,7 +99,7 @@ a{color:var(--md-primary);}
 header.top{
   display:grid;
   grid-template-columns:minmax(0,1fr) auto;
-  grid-template-areas:"title lang" "sub sub" "sync sync";
+  grid-template-areas:"phon lang" "title title" "sub sub" "sync sync";
   align-items:center;
   gap:8px 20px;
   padding:14px 2px 22px;
@@ -475,14 +475,71 @@ footer a:hover{text-decoration:underline;}
 @keyframes pop-in{from{opacity:0;transform:translateY(8px) scale(.96);}to{opacity:1;transform:none;}}
 @keyframes view-in{from{opacity:0;transform:translateY(5px);}to{opacity:1;transform:none;}}
 
+.phon-btn{
+  grid-area:phon;justify-self:start;align-self:center;position:relative;overflow:hidden;
+  display:inline-flex;align-items:center;gap:5px;font-family:inherit;font-size:.8rem;font-weight:700;
+  padding:5px 14px;border:0;border-radius:999px;max-width:100%;
+  background:var(--md-secondary-container);color:var(--md-on-secondary-container);
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.4), var(--shadow-1);cursor:pointer;
+  transition:background .25s var(--ease-soft),color .25s var(--ease-soft),transform .2s var(--ease-spring),box-shadow .25s;
+}
+.phon-btn::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--md-primary);flex:none;box-shadow:0 0 0 3px rgba(45,95,139,.14);}
+.phon-btn:hover{background:var(--md-primary-container);color:var(--md-on-primary-container);transform:translateY(-1px);box-shadow:var(--shadow-2);}
+.phon-btn:active{transform:scale(.96);}
+
+.phon-overlay{
+  position:fixed;inset:0;z-index:500;display:flex;align-items:flex-start;justify-content:center;
+  padding:5vh 16px 48px;overflow-y:auto;background:rgba(25,28,32,.45);
+  backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);
+  opacity:0;visibility:hidden;pointer-events:none;
+  transition:opacity .25s var(--ease-soft),visibility .25s;
+}
+.phon-overlay.open{opacity:1;visibility:visible;pointer-events:auto;}
+.phon-panel{
+  width:100%;max-width:920px;position:relative;background:var(--md-surface-container-lowest);
+  border-radius:28px;box-shadow:0 24px 64px rgba(16,32,54,.28);padding:26px 28px 28px;
+  transform:translateY(16px) scale(.97);opacity:0;
+  transition:transform .34s var(--ease-spring),opacity .28s var(--ease-soft);
+}
+.phon-overlay.open .phon-panel{transform:none;opacity:1;}
+.phon-close{
+  position:absolute;top:16px;right:16px;width:40px;height:40px;display:grid;place-items:center;
+  background:var(--md-surface-container-high);color:var(--md-on-surface-variant);border:0;
+  border-radius:50%;cursor:pointer;font-size:0;line-height:0;overflow:hidden;
+  transition:background .22s,color .22s,transform .3s var(--ease-spring);
+}
+.phon-close::before{content:"×";font-size:20px;line-height:1;font-family:var(--wk);}
+.phon-close:hover{background:var(--md-primary);color:var(--md-on-primary);transform:rotate(90deg);}
+.phon-panel h2{font-size:1.25rem;color:var(--md-primary);margin:0 0 14px;padding:0 56px 10px 0;border-bottom:1px solid var(--md-surface-container-high);letter-spacing:.02em;font-weight:700;}
+.phon-tables{display:flex;flex-direction:column;gap:18px;}
+.phon-lead,.phon-para,.phon-desc{font-family:var(--ipa);font-size:.9rem;line-height:1.85;color:var(--md-on-surface);white-space:pre-wrap;margin:0;}
+.phon-desc{font-size:.84rem;color:var(--md-on-surface-variant);}
+.phon-sec h3{font-size:1rem;font-weight:700;color:var(--md-primary);margin:0 0 8px;letter-spacing:.03em;display:flex;align-items:center;gap:8px;}
+.phon-sec h3::before{content:"";width:8px;height:8px;border-radius:50%;flex:none;background:var(--md-primary);box-shadow:0 0 0 3px rgba(45,95,139,.14);}
+.phon-scroll{overflow-x:auto;border:1px solid rgba(194,199,207,.36);border-radius:18px;background:var(--md-surface-container-lowest);-webkit-overflow-scrolling:touch;}
+.phon-table{width:100%;border-collapse:separate;border-spacing:0;font-family:var(--wk);font-size:.88rem;line-height:1.7;}
+.phon-table td{padding:8px 12px;border-bottom:1px solid var(--md-surface-container-high);border-right:1px solid var(--md-surface-container-high);text-align:center;vertical-align:middle;white-space:nowrap;}
+.phon-table tr:last-child td{border-bottom:0;}
+.phon-table td:last-child{border-right:0;}
+.phon-table tr:nth-child(even) td{background:rgba(240,243,250,.55);}
+.phon-table.phon-grid td{font-family:var(--ipa);}
+.phon-table.phon-tone td:first-child,.phon-table.phon-sandhi td:first-child,.phon-table.phon-diac td:first-child,.phon-table.phon-simp td:first-child{font-weight:700;color:var(--md-primary);}
+.phon-table.phon-sandhi td:last-child,.phon-table.phon-diac td:last-child,.phon-table.phon-simp td:last-child{text-align:left;white-space:normal;color:var(--md-on-surface-variant);font-size:.84rem;}
+.phon-table.phon-simp td:last-child{color:var(--md-on-surface);}
+.phon-table.phon-notes td{border:0;text-align:left;white-space:normal;padding:7px 10px;vertical-align:top;font-size:.86rem;line-height:1.75;}
+.phon-table.phon-notes td.phon-num{width:2em;text-align:right;color:var(--md-primary);font-weight:700;white-space:nowrap;padding-right:4px;}
+.phon-table.phon-notes tr:nth-child(even) td{background:transparent;}
+.phon-table.phon-notes tr+tr td{border-top:1px dashed rgba(114,119,127,.2);}
+
 /* ───── Responsive ───── */
 @media (max-width:999px){
   header.top{
     grid-template-columns:minmax(0,1fr);
-    grid-template-areas:"title" "sub" "lang" "sync";
+    grid-template-areas:"phon" "title" "sub" "lang" "sync";
     justify-items:center;
     gap:9px;padding:10px 0 20px;text-align:center;
   }
+  .phon-btn{justify-self:center;}
   h1{font-size:clamp(1.6rem,4vw,2.1rem);}
   .sub{justify-self:center;font-size:.82rem;min-height:calc(1.55em * 3 + 10px);}
   .lang-switcher{justify-self:center;}
@@ -508,6 +565,12 @@ footer a:hover{text-decoration:underline;}
     min-height:calc(1.55em * 3 + 8px);}
   .lang-menu-item{padding:8px 16px;font-size:.88rem;}
   .card{padding:16px;border-radius:24px;}
+  .phon-btn{font-size:.77rem;padding:7px 13px;}
+  .phon-panel{padding:20px 16px 22px;border-radius:24px;}
+  .phon-panel h2{font-size:1.1rem;}
+  .phon-table{font-size:.82rem;}
+  .phon-table td{padding:6px 8px;}
+  .phon-lead,.phon-para,.phon-desc{font-size:.84rem;}
   .dialects{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;padding:8px;border-radius:20px;}
   .dl-btn{height:44px;text-align:center;font-size:.82rem;padding:0 6px;white-space:normal;line-height:1.25;}
   .dl-btn:last-child{grid-column:1/-1;}
@@ -569,6 +632,7 @@ BODY = r"""
 <div class="wrap">
 
 <header class="top">
+  <button type="button" class="phon-btn" id="phonBtn" onclick="openPhon()"><span id="i-phon-text"></span></button>
   <div class="lang-switcher" id="langSwitcher">
     <div class="lang-menu" id="langMenu" role="group">
       <span class="lang-bubble" id="langBubble" aria-hidden="true"></span>
@@ -649,6 +713,13 @@ BODY = r"""
     <span class="close" onclick="closePop()">×</span></div>
   <div class="pb" id="popBody"></div>
 </div>
+
+<div class="phon-overlay" id="phonOverlay" onclick="if(event.target===this)closePhon()">
+  <div class="phon-panel">
+    <button type="button" class="phon-close" onclick="closePhon()" aria-label="Close">×</button>
+    <div id="phonBody"></div>
+  </div>
+</div>
 """
 
 
@@ -694,7 +765,7 @@ wu:{
   m_han:'漢字拼音對照', m_py:'僅拼音',
   o_tone:'輸出帶調拼音', o_rom:'輸出拼音文',
   o_chars:'輸出字音',
-  dialect:'方言：', dl_suhu:'蘇滬混合腔', dl_qingmo:'清末蘇州話',
+  dialect:'方言：', phon_btn:'請撳箇搭以瞭解蘇滬混合腔', dl_suhu:'蘇滬混合腔', dl_qingmo:'清末蘇州話',
   dl_suzhou:'蘇州話', dl_shanghai:'上海話', dl_pingtan:'蘇州評彈音',
   dl_note:'五種方言各自獨立轉換，互不混用；此四種參考方言的字音原樣取自字音站。',
   go:'轉換', clear:'清空', copy:'複製結果',
@@ -727,7 +798,7 @@ en:{
   m_han:'Han + romanization', m_py:'Romanization only',
   o_tone:'With tone numbers', o_rom:'Orthographic romanization',
   o_chars:'Show readings',
-  dialect:'Dialect: ', dl_suhu:'common language', dl_qingmo:'Late Qing Suzhounese',
+  dialect:'Dialect: ', phon_btn:'click to learn more', dl_suhu:'common language', dl_qingmo:'Late Qing Suzhounese',
   dl_suzhou:'Suzhounese', dl_shanghai:'Shanghainese', dl_pingtan:'pingtan pronunciation',
   dl_note:'Each dialect converts independently; the four reference dialects take readings verbatim from the pronunciation site.',
   go:'Convert', clear:'Clear', copy:'Copy result',
@@ -760,7 +831,7 @@ ja:{
   m_han:'漢字＋ローマ字', m_py:'ローマ字のみ',
   o_tone:'声調数字つき', o_rom:'正書法ローマ字',
   o_chars:'字音を表示',
-  dialect:'方言：', dl_suhu:'共通語', dl_qingmo:'清代末期の蘇州語',
+  dialect:'方言：', phon_btn:'クリックして詳細を見る', dl_suhu:'共通語', dl_qingmo:'清代末期の蘇州語',
   dl_suzhou:'蘇州語', dl_shanghai:'上海語', dl_pingtan:'蘇州評弾音',
   dl_note:'五つの方言はそれぞれ独立に変換します。参考方言の字音は字音サイトのままです。',
   go:'変換', clear:'クリア', copy:'結果をコピー',
@@ -789,7 +860,7 @@ function t(k){ return (I18N[lang]&&I18N[lang][k])||I18N.wu[k]||k; }
 
 function applyLang(){
   document.documentElement.lang = lang==='en'?'en':(lang==='ja'?'ja':'zh-Hant');
-  var ids={h1:'i-h1',sub:'i-sub',m_han:'m-han',m_py:'m-py',o_tone:'o-tone',o_rom:'o-rom',
+  var ids={h1:'i-h1',sub:'i-sub',phon_btn:'i-phon-text',m_han:'m-han',m_py:'m-py',o_tone:'o-tone',o_rom:'o-rom',
     go:'btnGo',clear:'btnClear',copy:'btnCopy',hint:'i-hint',out_title:'i-out-title',
     rules_title:'i-rules-title',stats_title:'i-stats-title',seg_hint:'segHint'};
   for(var k in ids){ var el=document.getElementById(ids[k]); if(el) el.textContent=t(k); }
@@ -2145,6 +2216,21 @@ function renderStats(){
   initBubbles();
 })();
 
+/* ============================ 蘇滬混合腔音系說明（與韻圖、字音站同一份表格） ============================ */
+var PHON_HTML = __PHON_HTML_JSON__;
+function openPhon(){
+  var body=document.getElementById('phonBody');
+  if(!body) return;
+  body.innerHTML = PHON_HTML[lang] || PHON_HTML.wu || '';
+  var ov=document.getElementById('phonOverlay'); if(ov) ov.classList.add('open');
+  document.body.style.overflow='hidden';
+}
+function closePhon(){
+  var ov=document.getElementById('phonOverlay'); if(!ov) return;
+  ov.classList.remove('open'); document.body.style.overflow='';
+}
+document.addEventListener('keydown', function(e){ if(e.key==='Escape') closePhon(); });
+
 /* ============================ Material You 動效：氣泡指示器與漣漪 ============================ */
 function moveLangBubble(animate){
   var menu=document.getElementById('langMenu'), bubble=document.getElementById('langBubble');
@@ -2236,6 +2322,7 @@ __JS__
 
 
 def main():
+    import json
     fontface_path = os.path.join(ROOT, "fonts", "fontface.css")
     fontface = ""
     if os.path.exists(fontface_path):
@@ -2244,8 +2331,23 @@ def main():
     else:
         print("  (no fonts/fontface.css — 先跑 make_font.py)", file=sys.stderr)
 
+    extra_face = ('@font-face{font-family:"LXGW WenKai";font-style:normal;font-weight:400;font-display:swap;'
+        'src:local("LXGW WenKai"),local("霞鶩文楷"),url("fonts/wk-phon.woff2") format("woff2");'
+        'unicode-range:U+00B2,U+00B3,U+00B9,U+00E0,U+00E1,U+00E2,U+00E3,U+00EC,U+00EE,U+00F8,U+00F9,U+00FB,'
+        'U+0101,U+011B,U+014B,U+01CE,U+01DC,U+01F0,U+0251,U+0254,U+0255,U+0261,U+0264,U+0266,U+026A,'
+        'U+026F,U+0272,U+027F,U+0291,U+0294,U+02AE,U+02B0,U+0303,U+031D,U+031E,U+0329,U+1D5D,U+1DBD,'
+        'U+2013,U+2018,U+2019,U+201C,U+201D,U+2074}')
+    if fontface:
+        fontface = fontface + "\n" + extra_face
+    else:
+        fontface = extra_face
+    phon_dict = {}
+    for _l in ("wu", "en", "ja"):
+        with open(os.path.join(ROOT, "data", "phon_%s.html" % _l), encoding="utf-8") as _f:
+            phon_dict[_l] = _f.read()
     html = HEAD.replace("__FONTFACE__", fontface) \
                .replace("__CSS__", CSS) + BODY + TAIL.replace("__JS__", JS)
+    html = html.replace("__PHON_HTML_JSON__", json.dumps(phon_dict, ensure_ascii=False))
 
     out = os.path.join(ROOT, "index.html")
     with open(out, "w", encoding="utf-8") as f:
