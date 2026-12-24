@@ -367,7 +367,7 @@ textarea#src::placeholder{color:var(--md-on-surface-variant);opacity:.68;}
 .tok.picked{background:var(--md-primary-container);box-shadow:inset 0 0 0 1px var(--md-primary);}
 .tokword{display:inline-block;margin-right:.34em;}
 .pyline.paired .tokword{vertical-align:top;margin-bottom:.55em;line-height:1.55;}
-.pyline.paired .tok{display:inline-grid;vertical-align:top;text-align:center;}
+.pyline.paired .tok,.pyline.paired .rom-word{display:inline-grid;vertical-align:top;text-align:center;}
 .pyline.paired .wupin{color:var(--md-on-surface);font-size:.94em;}
 .pyline.paired .miss .wupin{color:inherit;}
 .pyline .unmapped{color:var(--md-on-surface-variant);}
@@ -540,6 +540,9 @@ footer a:hover{text-decoration:underline;}
 .phon-table.phon-notes tr+tr td{border-top:1px dashed rgba(114,119,127,.2);}
 
 /* ───── Responsive ───── */
+@media (min-width:1000px){
+  .modes:not(.reference) .mode-btn{padding:0 10px;}
+}
 @media (max-width:999px){
   header.top{
     grid-template-columns:minmax(0,1fr);
@@ -554,7 +557,7 @@ footer a:hover{text-decoration:underline;}
   .syncbar{justify-self:center;}
   .modes{display:grid;grid-template-columns:auto auto;justify-content:center;justify-items:center;gap:10px;}
   .modes .huhe{grid-column:1/-1;}
-  .modes.reference [data-seg="mode"]{grid-column:1/-1;}
+  .modes [data-seg="mode"]{grid-column:1/-1;}
   .dialects{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;}
   .dialects .dl-label{grid-column:1/-1;text-align:left;margin:2px 4px 0;}
   .dl-btn{height:40px;font-size:.82rem;white-space:normal;line-height:1.25;padding:0 8px;}
@@ -562,7 +565,7 @@ footer a:hover{text-decoration:underline;}
     min-height:calc(1.6em * 1);text-align:center;}
   .mode-btn{font-size:.82rem;padding:0 10px;}
 }
-@media (max-width:760px){
+@media (max-width:820px){
   .modes{grid-template-columns:1fr;}
   .modes.reference{grid-template-columns:auto auto;}
   .modes .huhe{grid-column:auto;}
@@ -584,7 +587,7 @@ footer a:hover{text-decoration:underline;}
   .dialects{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;padding:8px;border-radius:20px;}
   .dl-btn{height:44px;text-align:center;font-size:.82rem;padding:0 6px;white-space:normal;line-height:1.25;}
   .dl-btn:last-child{grid-column:1/-1;}
-  .modes{grid-template-columns:1fr;gap:8px;}
+  .modes{grid-template-columns:minmax(0,1fr);gap:8px;}
   .modes .huhe{grid-column:auto;}
   .modes .seg-group{width:100%;max-width:100%;}
   .modes .mode-btn{flex:1 1 0;min-width:0;height:40px;padding:4px 8px;font-size:.82rem;white-space:normal;line-height:1.2;}
@@ -684,11 +687,11 @@ BODY = r"""
       <button type="button" class="mode-btn" data-out="rom" onclick="setOut('rom')" id="o-rom"></button>
       <button type="button" class="mode-btn" data-out="chars" onclick="setOut('chars')" id="o-chars" hidden></button>
     </div>
-    <div class="seg-group dialect-output" data-seg="format" role="group" aria-labelledby="o-chars" hidden>
+    <div class="seg-group dialect-output" data-seg="format" role="group">
       <span class="seg-bubble" aria-hidden="true"></span>
-      <button type="button" class="mode-btn" data-format="both" onclick="setOut('chars','both')"></button>
-      <button type="button" class="mode-btn" data-format="ipa" onclick="setOut('chars','ipa')"></button>
-      <button type="button" class="mode-btn" data-format="wupin" onclick="setOut('chars','wupin')"></button>
+      <button type="button" class="mode-btn" data-format="both" onclick="setReadingFormat('both')"></button>
+      <button type="button" class="mode-btn" data-format="ipa" onclick="setReadingFormat('ipa')"></button>
+      <button type="button" class="mode-btn" data-format="wupin" onclick="setReadingFormat('wupin')"></button>
     </div>
     <button type="button" class="mode-btn huhe" id="h-btn" onclick="toggleHuhe()" aria-haspopup="true">
       <span id="i-huhe">河湖韻處理</span><span id="huheCur"></span> ▾
@@ -763,7 +766,7 @@ var LOADED=false;
 
 var mode='han';       // han = 漢字拼音對照, py = 僅拼音
 var outMode='tone';   // 蘇滬：tone / rom；參考方言：chars
-var readingFormat='both';  // 輸出字音的格式：both / ipa / wupin
+var readingFormat='both';  // 五種方言共用：both / ipa / wupin
 var lang='wu';
 var huheMode='default';   // default | hu | he —— 河湖韻處理（優先於逐字默認音）
 var HUHE=null;            // 湖/河變體對照表
@@ -1028,14 +1031,19 @@ function setMode(m){
   document.querySelectorAll('[data-mode]').forEach(function(b){
     b.classList.toggle('on',b.dataset.mode===m); });
   updateSegVisibility();
-  if(typeof refreshBubbles==='function') requestAnimationFrame(function(){ refreshBubbles(window.__bubblesReady===true); });
-  if(document.getElementById('out').dataset.done==='1') doConvert();
+  refreshOutput();
 }
-function setOut(o,format){
+function setOut(o){
   outMode=o;
-  if(format) readingFormat=format;
-  syncOutButtons();
   updateSegVisibility();
+  refreshOutput();
+}
+function setReadingFormat(format){
+  readingFormat=format;
+  refreshOutput();
+}
+function refreshOutput(){
+  syncOutButtons();
   if(typeof refreshBubbles==='function') requestAnimationFrame(function(){ refreshBubbles(window.__bubblesReady===true); });
   if(document.getElementById('out').dataset.done==='1') doConvert();
 }
@@ -1146,6 +1154,7 @@ function syncHuheUI(){
   var cur = huheMode==='default' ? '' : (huheMode==='hu'?'〔湖〕':'〔河〕');
   document.getElementById('huheCur').textContent=cur;
   document.getElementById('h-btn').classList.toggle('on', huheMode!=='default');
+  if(window.__bubblesReady) requestAnimationFrame(function(){ refreshBubbles(false); });
 }
 
 /* ============================ 方言切換 ============================
@@ -1206,7 +1215,7 @@ function syncDialectUI(){
   });
   document.getElementById('h-btn').style.display=isSuhu()?'':'none';
   document.querySelector('.modes').classList.toggle('reference',!isSuhu());
-  document.querySelector('[data-seg="format"]').hidden=isSuhu();
+  document.querySelector('[data-seg="format"]').setAttribute('aria-label',t('o_chars'));
   document.querySelectorAll('[data-out],[data-format]').forEach(function(b){
     b.textContent=t('o_'+(b.dataset.out||b.dataset.format));
     if(b.dataset.out) b.hidden=isSuhu()===(b.dataset.out==='chars');
@@ -1411,7 +1420,7 @@ function resolve(ch,idx,wordHint){
   var rd=rs[ri];
   /* 河湖韻規範化：優先級高於逐字默認音 —— 原型先按規則選出，再規範化 */
   var shown=normHuhe(rd[0]);
-  var shownIpa=ipaOf(shown, rd[0]);
+  var shownIpa=ipaOf(shown, rd[0]) || rd[1];
   /* 標紅的唯一判據：**存在不止一個可能的讀音**。
      · 多音字：同一個字有多條讀音 → 標紅
      · 一簡多繁：一個簡體對應多個繁體，各繁體又有各自的讀音 → 等於有多個可能的音 → 標紅
@@ -1806,8 +1815,8 @@ function closeConfirm(){
 }
 
 /* ============================ 轉換 ============================ */
-/* 同一個字的 IPA 和吳拼共用一個可點擊的單元，換行時也不拆開。 */
-function renderDialectReading(token,r){
+/* 蘇滬混合腔直接用字典裡成對的 IPA 和拼音，僅四種參考方言需查 CSV。 */
+function renderReading(token,r,format){
   function addLine(cls,text){
     var line=document.createElement('span');
     line.className=cls;
@@ -1815,13 +1824,74 @@ function renderDialectReading(token,r){
     token.appendChild(line);
   }
   var ipa=r.ok?r.ipa:'xxxx0';
-  if(readingFormat!=='wupin') addLine('ipa',ipa);
-  if(readingFormat!=='ipa'){
-    var spelling=r.ok?toWupin(ipa):'xxxx0';
+  if(format!=='wupin') addLine('ipa',ipa);
+  if(format!=='ipa'){
+    var spelling=outMode==='rom'?'xxxx':'xxxx0';
+    if(r.ok) spelling=isSuhu()?r.syl:toWupin(ipa);
     var missing=spelling.includes('—');
     addLine(missing?'wupin unmapped':'wupin',spelling);
     if(missing) token.title=ipa;
   }
+}
+
+/* 帶調拼音逐字對齊，拼音文則將每個連寫詞與它的整組 IPA 對齊。 */
+function renderReadings(line,plan){
+  line.classList.add(readingFormat==='both'?'paired':readingFormat+'-only');
+  var rom=outMode==='rom' && readingFormat!=='ipa';
+  var firstWord=true, word, varCount=0;
+
+  function tokenFor(it,format){
+    var s=document.createElement('span');
+    s.className='tok';
+    renderReading(s,it.res,format);
+    if(!it.res.ok) s.classList.add('miss');
+    else{
+      if(it.res.multi){ s.classList.add('var'); varCount++; }
+      if(picks[it.idx]) s.classList.add('picked');
+      s.onclick=function(ev){ ev.stopPropagation(); openPop(it,s); };
+    }
+    return s;
+  }
+
+  for(var i=0;i<plan.length;i++){
+    var it=plan[i];
+    var prev=plan[i-1];
+    var splitMissing=rom && it.isHan && (!it.res.ok || (prev && prev.isHan && !prev.res.ok));
+    if(it.wordStart || splitMissing){
+      word=document.createElement('span');
+      word.className='tokword';
+      line.appendChild(word);
+    }
+    if(!it.isHan){
+      var punct=document.createElement('span');
+      punct.className='punct-tok';
+      punct.textContent=it.ch;
+      word.appendChild(punct);
+    }else if(!rom || !it.res.ok){
+      word.appendChild(tokenFor(it,readingFormat));
+    }else{
+      var group=document.createElement('span');
+      group.className='rom-word';
+      var ipaRow=document.createElement('span');
+      var syls=[];
+      do{
+        syls.push(plan[i].res.syl);
+        if(readingFormat==='both') ipaRow.appendChild(tokenFor(plan[i],'ipa'));
+        var next=plan[i+1];
+        if(!next || next.wordStart || !next.isHan || !next.res.ok) break;
+        i++;
+      }while(true);
+      if(readingFormat==='both') group.appendChild(ipaRow);
+      var spelling=document.createElement('span');
+      spelling.className='wupin';
+      var text=orthographize(syls);
+      spelling.textContent=firstWord?capitalizeFirst(text):text;
+      firstWord=false;
+      group.appendChild(spelling);
+      word.appendChild(group);
+    }
+  }
+  return varCount;
 }
 
 function doConvert(){
@@ -1842,7 +1912,6 @@ function doConvert(){
 
   /* 先算出每句的（起始位置, 詞陣列），確保分詞點的全域位置正確 */
   var segPlan = segmentAll(text);
-  var sentIndex = 0;
 
   sentences.forEach(function(sent,si){
     var words = segPlan[si] ? segPlan[si].words : segmentSentence(sent, segPlan[si] ? segPlan[si].start : 0);
@@ -1850,12 +1919,14 @@ function doConvert(){
     /* 先把這一句的每個字解析好：word 是它所屬的詞（給詞組既定讀音用） */
     var plan=[];   /* [{ch, idx, isHan, res, wordStart}] */
     words.forEach(function(word){
+      /* 分詞器保留詞尾標點，查字音時只取漢字（如「白相！」查「白相」）。 */
+      var wordHint=word.filter(isHan).join('');
       for(var i=0;i<word.length;i++){
         var ch=word[i];
         var idx=gIdx;
         var isH=isHan(ch);
         plan.push({ch:ch, idx:idx, isHan:isH,
-                   res: isH?resolve(ch,idx,word.join('')):null,
+                   res: isH?resolve(ch,idx,wordHint):null,
                    wordStart:i===0});
         gIdx++;
       }
@@ -1885,7 +1956,7 @@ function doConvert(){
           span.textContent=r.ch;
           if(r.multi){ span.classList.add('var'); varCount++; }
           if(picks[it.idx]) span.classList.add('picked');
-          (function(ii,ss){ span.onclick=function(ev){ ev.stopPropagation(); openPop(ii,ss); }; })(it.idx,span);
+          span.onclick=function(ev){ ev.stopPropagation(); openPop(it,span); };
         }
         hanline.appendChild(span);
       });
@@ -1896,81 +1967,7 @@ function doConvert(){
     var pyline=document.createElement('div');
     pyline.className='pyline'+(mode==='py'?' plain':'');
 
-    if(outMode==='rom'){
-      /* 拼音文：詞內連寫、詞間空格、句首大寫
-         缺字（該方言未收）→ 單獨成詞，寫作 xxxx，前後各留一個空格，標紅 */
-      var out='', pos=0;
-      words.forEach(function(word){
-        var syls=[], ok=true, allPunct=true;
-        for(var i=0;i<word.length;i++){
-          var it=plan[pos+i];
-          if(!it) continue;
-          if(it.isHan){ allPunct=false; }
-          if(!it.isHan) continue;
-          if(!it.res.ok){ ok=false; continue; }
-          syls.push(it.res.syl);
-        }
-        var piece;
-        if(!ok){
-          /* 整個詞裡有缺字：該詞改用「逐字 xxxx 串」，每個缺字單獨成詞 */
-          piece='\\u0000MISS\\u0000';
-        }else{
-          piece=(syls.length)?orthographize(syls):word.join('');
-        }
-        if(!out||allPunct) out+=piece;
-        else out+=' '+piece;
-        pos+=word.length;
-      });
-      pyline.textContent=capitalizeFirst(out);
-      /* 把佔位符換成標紅的 xxxx（DOM 方式，才能上色） */
-      if(pyline.textContent.indexOf('MISS')>=0){
-        pyline.textContent='';
-        var txt=capitalizeFirst(out);
-        txt.split('\\u0000').forEach(function(seg){
-          if(seg==='MISS'){
-            var m=document.createElement('span');
-            m.className='tok miss';
-            m.textContent='xxxx';
-            pyline.appendChild(m);
-          }else if(seg!==''){
-            pyline.appendChild(document.createTextNode(seg));
-          }
-        });
-      }
-    } else {
-      /* 帶調拼音、IPA 和學堂式拼音共用逐字選音。 */
-      if(!isSuhu()) pyline.classList.add('dialect',readingFormat==='both'?'paired':readingFormat+'-only');
-      var pos2=0;
-      words.forEach(function(word){
-        var wspan=document.createElement('span');
-        wspan.className='tokword';
-        for(var i=0;i<word.length;i++){
-          var it=plan[pos2+i];
-          if(!it){ continue; }
-          if(!it.isHan){
-            var p=document.createElement('span');
-            p.className='punct-tok'; p.textContent=it.ch;
-            wspan.appendChild(p); continue;
-          }
-          var r=it.res;
-          var s=document.createElement('span');
-          s.className='tok';
-          if(isSuhu()) s.textContent=r.ok?r.syl:'xxxx0';
-          else renderDialectReading(s,r);
-          if(!r.ok){
-            s.classList.add('miss');
-          }
-          else{
-            if(r.multi){ s.classList.add('var'); varCount++; }
-            if(picks[it.idx]) s.classList.add('picked');
-            (function(ii,ss){ s.onclick=function(ev){ ev.stopPropagation(); openPop(ii,ss); }; })(it.idx,s);
-          }
-          wspan.appendChild(s);
-        }
-        pyline.appendChild(wspan);
-        pos2+=word.length;
-      });
-    }
+    varCount+=renderReadings(pyline,plan);
     div.appendChild(pyline);
     outEl.appendChild(div);
   });
@@ -2004,7 +2001,7 @@ function doConvert(){
   bar.className='outbar';
   bar.innerHTML='<div class="ob-left"><button class="primary" id="copyAll">'
     + esc(t('copy_all')) + '</button></div>'
-    + '<div class="ob-right"><button id="copyPy">' + esc(t(isSuhu()?'copy_py':'copy_readings')) + '</button></div>';
+    + '<div class="ob-right"><button id="copyPy">' + esc(t(readingFormat==='wupin'?'copy_py':'copy_readings')) + '</button></div>';
   outEl.appendChild(bar);
   bar.querySelector('#copyAll').onclick=function(){ copyFull(this); };
   bar.querySelector('#copyPy').onclick=function(){ copyPinyinOnly(this); };
@@ -2015,7 +2012,6 @@ function doConvert(){
    資料直接從已渲染的 DOM 取，確保反映使用者當場選定的字音。
    ------------------------------------------------------------------- */
 function readingText(py){
-  if(!py.classList.contains('dialect')) return py.innerText.replace(/\u00a0/g,' ').trim();
   var rows=py.classList.contains('paired')?['ipa','wupin']:
     [py.classList.contains('ipa-only')?'ipa':'wupin'];
   return rows.map(function(cls){
@@ -2097,46 +2093,9 @@ function legacyCopy(txt, onOk){
   }catch(e){ alertBox(t('nocopy')); }
 }
 
-/* 依全域索引取字 */
-function charAtFlatIndex(idx){
-  var sentences=splitSentences(lastText);
-  var g=0;
-  for(var s=0;s<sentences.length;s++){
-    var words=segmentSentence(sentences[s]);
-    for(var w=0;w<words.length;w++){
-      for(var c=0;c<words[w].length;c++){
-        if(g===idx) return words[w][c];
-        g++;
-      }
-    }
-  }
-  return null;
-}
-
-/* 依全域索引取該字所屬的詞 */
-function wordAtFlatIndex(idx){
-  var sentences=splitSentences(lastText);
-  var g=0;
-  for(var s=0;s<sentences.length;s++){
-    var words=segmentSentence(sentences[s]);
-    for(var w=0;w<words.length;w++){
-      var n=words[w].length;
-      if(idx>=g && idx<g+n) return words[w].join('');
-      g+=n;
-    }
-  }
-  return null;
-}
-
-/* ============================ 彈出：選字音 ============================ */
-var popIdx=null, popWord=null;
-function openPop(idx,anchor){
-  if(!LOADED) return;
-  var ch=charAtFlatIndex(idx);
-  if(!ch) return;
-  popIdx=idx;
-  popWord=wordAtFlatIndex(idx);
-  var cands=candidates(ch, popWord||null);
+/* 彈窗沿用顯示時的選音結果，確保漢字、IPA 和拼音標出同一個候選。 */
+function openPop(it,anchor){
+  var ch=it.ch, idx=it.idx, cands=it.res.cands;
   document.getElementById('popCh').textContent=ch;
   var body=document.getElementById('popBody');
   body.innerHTML='';
@@ -2150,20 +2109,7 @@ function openPop(idx,anchor){
     document.getElementById('popAlt').textContent =
       (cands.length>1 || cands[0].ch!==ch)
         ? (t('alt_label')+tradList.join(' / ')) : '';
-    var p=picks[idx]||{};
-    var curCi=(p.ci!==undefined&&p.ci<cands.length)?p.ci:0;
-    var curRi=p.ri;
-    if(curRi===undefined && !isSuhu()) curRi=0;
-    if(curRi===undefined){
-      /* 預設選中：先看逐字預設音，简体字用它繁体对应的預設 */
-      var def=DEFAULTS[cands[curCi].ch];
-      if(!def && VARIANTS && VARIANTS.s2t){
-        var grp=VARIANTS.s2t[ch]||[];
-        for(var g=0;g<grp.length && !def;g++){ def=DEFAULTS[grp[g]]; }
-      }
-      curRi=0;
-      if(def){ for(var i=0;i<cands[curCi].readings.length;i++){ if(cands[curCi].readings[i][0]===def){ curRi=i; break; } } }
-    }
+    var curCi=it.res.ci, curRi=it.res.ri;
     cands.forEach(function(cand,ci){
       cand.readings.forEach(function(rd,ri){
         /* 蘇滬混合腔的讀音是 [音節,音標,註記] 三元組；其餘四種方言是
@@ -2209,7 +2155,7 @@ function positionPop(anchor){
   if(top+pr.height>window.innerHeight-8) top=Math.max(8,r.top-pr.height-6);
   pop.style.left=left+'px'; pop.style.top=top+'px';
 }
-function closePop(){ document.getElementById('pop').classList.remove('on'); popIdx=null; }
+function closePop(){ document.getElementById('pop').classList.remove('on'); }
 document.addEventListener('click',function(e){ if(!e.target.closest('#pop')) closePop(); });
 window.addEventListener('resize',closePop);
 
