@@ -11,7 +11,7 @@
 | 方言 | 說明 |
 |---|---|
 | **蘇滬混合腔**（預設） | 本站主體，兩種顯示模式 × 兩種輸出格式 |
-| 清末蘇州話 / 蘇州話 / 上海話 / 蘇州評彈 | 參考方言，**字音原樣取自字音站**，只輸出字音 |
+| 清末蘇州話 / 蘇州話 / 上海話 / 蘇州評彈 | 參考方言，可顯示 IPA、學堂式拼音或兩者對照 |
 
 **五種方言都支持簡體輸入**：簡體自動折成繁體查詢，一簡多繁時標藍讓使用者挑（如 发 → 髮／發）。
 「**个**」的處理兩邊不同：蘇滬混合腔裡它不轉繁（吳語中另有一字，默認 `keq7`）；
@@ -24,7 +24,17 @@
 | **帶調拼音** | 每句先列原文漢字，下一行列拼音 | 只列拼音 |
 | **拼音文** | 同上，拼音行改用正字法 | 只列正字法拼音 |
 
-選其餘四種方言時，「輸出帶調拼音／輸出拼音文」兩個按鈕合併為單一「**輸出字音**」，直接顯示字音站的音標（如 蘇州話 `儂好 → noŋ2男:hɐ3 女:hæ3`）。
+### 參考方言的 IPA 與學堂式拼音
+
+以上海話「儂好」為例，切換輸出格式會保留已選的字音。
+
+| 輸出格式 | 顯示內容 |
+|---|---|
+| **輸出IPA與學堂式拼音**（預設） | 上排 `noŋ6 hɔ5`，下排 `non6 hau5`，每個音節上下對齊 |
+| **輸出IPA** | `noŋ6 hɔ5` |
+| **輸出學堂式拼音** | `non6 hau5` |
+
+學堂式拼音（吳拼）按 `data/ipa_wupin.csv` 轉寫，保留原調號。CSV 第一行為欄名，聲母與韻母之間以空白行分隔。網頁載入時讀取此表，補充對照後重新整理頁面即可。查表時會統一合字與分寫（如 `ʨʰ` 和 `tɕʰ`），優先匹配完整韻母。若表中沒有對應拼法，吳拼顯示 `—`，點擊仍可查看原 IPA。選擇兩者對照時，複製結果按句分成 IPA 與吳拼兩行。
 
 ### 標色規則
 
@@ -36,7 +46,7 @@
 未收字的顯示方式：
 
 - **漢字行**：該字直接標紅
-- **帶調拼音 / 輸出字音**：顯示 `xxxx0`，標紅
+- **帶調拼音 / IPA / 學堂式拼音**：顯示 `xxxx0`，標紅
 - **拼音文**：顯示 `xxxx`，標紅，且**單獨成詞**——前後各留一個空格，與相鄰音節斷開
 
 **多音字**預設給一個音，點擊該字即列出它的**全部**字音（拼音、音標、韻圖位置、註記），點哪條就改用哪條。
@@ -45,7 +55,7 @@
 
 ## 設計原則：不推導字音
 
-**本頁不自行推導任何字音。** 所有讀音都是字音站 `DB_suhu.json` 的原樣搬運，本專案只做三件事：
+**本頁不自行推導任何字音。** 各方言的讀音取自字音站對應的 `DB_*.json`，學堂式拼音只轉寫已收錄的 IPA。本專案主要做三件事：
 
 1. **查表** —— 字 → 讀音
 2. **分詞** —— 用吳語詞表切詞
@@ -170,6 +180,8 @@ python tools/update_from_upstream.py --local  # 不連網，用本機既有檔�
 |---|---|
 | `index.html` | 頁面本體（由 `tools/build_html.py` 產生，**勿手改**） |
 | `data/DB_suhu.json` | 字音站字典本體（上游快照） |
+| `data/dialect_*.json` | 四種參考方言的字音與註記，切換方言時載入 |
+| `data/ipa_wupin.csv` | IPA 聲母、韻母與學堂式吳拼對照表 |
 | `data/S2T.json` | 簡→繁對照（上游快照） |
 | `data/YUNTU_POS.json` | 音節→韻圖位置（上游快照） |
 | `data/dict.json` | 前端用：`chars` / `s2t` / `pos` |
@@ -191,6 +203,7 @@ python tools/update_from_upstream.py --local  # 不連網，用本機既有檔�
 | 腳本 | 作用 |
 |---|---|
 | `tools/build_data.py` | 上游 JSON → `dict.json` / `meta.json` |
+| `tools/build_dialects.py` | 四種參考方言的 `data/DB_*.json` → `data/dialect_*.json` |
 | `tools/build_lexicon.py` | 輸入法詞庫 → `lexicon.json`（只收吳語詞） |
 | `tools/build_readings.py` | 三層優先級 → `defaults.json` / `words.json` / `rules.json` |
 | `tools/build_huhe.py` | 湖／河變體 → `huhe.json` |
@@ -206,6 +219,7 @@ python tools/build_data.py       # → dict.json / syl.json / meta.json
 python tools/build_lexicon.py    # → lexicon.json
 python tools/build_readings.py   # → defaults.json / words.json / rules.json
 python tools/build_huhe.py       # → huhe.json（須在 build_data 之後）
+python tools/build_dialects.py   # → dialect_*.json
 python tools/build_html.py       # → index.html
 ```
 

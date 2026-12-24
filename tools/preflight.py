@@ -25,7 +25,7 @@ REQUIRED = [
     ".gitignore", ".github/workflows/pages.yml", "tools/publish.py",
     "data/dict.json", "data/defaults.json", "data/words.json", "data/rules.json",
     "data/lexicon.json", "data/meta.json", "data/huhe.json", "data/syl.json",
-    "data/variants.json",
+    "data/variants.json", "data/ipa_wupin.csv",
     "data/dialect_qingmo.json", "data/dialect_suzhou.json",
     "data/dialect_shanghai.json", "data/dialect_pingtan.json",
     "data/DB_suhu.json", "data/S2T.json", "data/YUNTU_POS.json",

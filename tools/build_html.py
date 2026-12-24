@@ -1,12 +1,13 @@
 # -*- coding: utf-8 -*-
 """build_html.py —— 由模板 + 資料生成 index.html
 
-資料檔（全部由 tools/ 下的腳本產生，前端用 fetch 抓）：
+前端用 fetch 載入的資料檔：
   data/dict.json      chars（繁字→[[音節,音標,註記],...]）/ s2t（簡→繁）/ pos（音節→韻圖位置）
   data/defaults.json  逐字預設音（多音字取哪一個）
   data/words.json     詞組既定讀音候選（已按與逐字預設的一致度排序）
   data/lexicon.json   分詞詞表（只收吳語詞）
   data/meta.json      統計與版本戳
+  data/ipa_wupin.csv  四種參考方言的 IPA → 學堂式吳拼對照表
 """
 from __future__ import annotations
 
@@ -226,6 +227,7 @@ h2::before{
 }
 .mode-btn:hover{color:var(--md-on-surface);}
 .mode-btn.on{color:var(--md-on-primary);}
+.mode-btn[hidden]{display:none;}
 .mode-btn:active{transform:scale(.96);}
 .mode-btn.disabled,.dl-btn.disabled{opacity:.38;cursor:not-allowed;}
 .mode-btn.disabled:hover{color:var(--md-on-surface-variant);}
@@ -364,6 +366,12 @@ textarea#src::placeholder{color:var(--md-on-surface-variant);opacity:.68;}
   background:var(--md-error);border-radius:1px;opacity:.55;}
 .tok.picked{background:var(--md-primary-container);box-shadow:inset 0 0 0 1px var(--md-primary);}
 .tokword{display:inline-block;margin-right:.34em;}
+.pyline.paired .tokword{vertical-align:top;margin-bottom:.55em;line-height:1.55;}
+.pyline.paired .tok{display:inline-grid;vertical-align:top;text-align:center;}
+.pyline.paired .wupin{color:var(--md-on-surface);font-size:.94em;}
+.pyline.paired .miss .wupin{color:inherit;}
+.pyline .unmapped{color:var(--md-on-surface-variant);}
+.pyline .ipa{font-family:var(--ipa);}
 .punct-tok{color:var(--md-on-surface-variant);cursor:default;white-space:pre;}
 .punct-tok:hover{background:none;}
 
@@ -546,6 +554,7 @@ footer a:hover{text-decoration:underline;}
   .syncbar{justify-self:center;}
   .modes{display:grid;grid-template-columns:auto auto;justify-content:center;justify-items:center;gap:10px;}
   .modes .huhe{grid-column:1/-1;}
+  .modes .dialect-output{grid-column:1/-1;}
   .dialects{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;}
   .dialects .dl-label{grid-column:1/-1;text-align:left;margin:2px 4px 0;}
   .dl-btn{height:40px;font-size:.82rem;white-space:normal;line-height:1.25;padding:0 8px;}
@@ -578,6 +587,10 @@ footer a:hover{text-decoration:underline;}
   .modes .huhe{grid-column:auto;}
   .modes .seg-group{width:100%;max-width:100%;}
   .modes .mode-btn{flex:1 1 0;min-width:0;height:40px;padding:4px 8px;font-size:.82rem;white-space:normal;line-height:1.2;}
+  .dialect-output .mode-btn{height:auto;min-height:44px;align-self:stretch;padding:5px 4px;text-wrap:balance;overflow-wrap:anywhere;}
+  .dialect-output [data-out="both"]{flex-grow:1.45;}
+  .dialect-output [data-out="ipa"]{flex-grow:.78;}
+  .dialect-output [data-out="wupin"]{flex-grow:1.15;}
   textarea#src,#segview{min-height:120px;font-size:1rem;padding:12px 14px;border-radius:20px;}
   .actions{gap:8px;}
   .go{flex:1;padding:11px 18px;}
@@ -666,6 +679,9 @@ BODY = r"""
       <span class="seg-bubble" aria-hidden="true"></span>
       <button type="button" class="mode-btn on" data-out="tone" onclick="setOut('tone')" id="o-tone"></button>
       <button type="button" class="mode-btn" data-out="rom" onclick="setOut('rom')" id="o-rom"></button>
+      <button type="button" class="mode-btn" data-out="both" onclick="setOut('both')" hidden></button>
+      <button type="button" class="mode-btn" data-out="ipa" onclick="setOut('ipa')" hidden></button>
+      <button type="button" class="mode-btn" data-out="wupin" onclick="setOut('wupin')" hidden></button>
     </div>
     <button type="button" class="mode-btn huhe" id="h-btn" onclick="toggleHuhe()" aria-haspopup="true">
       <span id="i-huhe">河湖韻處理</span><span id="huheCur"></span> ▾
@@ -739,7 +755,7 @@ var DICT=null, DEFAULTS=null, WORDS=null, LEX=null, META=null, RULES=null;
 var LOADED=false;
 
 var mode='han';       // han = 漢字拼音對照, py = 僅拼音
-var outMode='tone';   // tone = 帶調拼音, rom = 拼音文
+var outMode='tone';   // 蘇滬：tone / rom；參考方言：both / ipa / wupin
 var lang='wu';
 var huheMode='default';   // default | hu | he —— 河湖韻處理（優先於逐字默認音）
 var HUHE=null;            // 湖/河變體對照表
@@ -747,6 +763,7 @@ var VARIANTS=null;        // 簡→繁候選組（仿切韻推導器的異體字
 var DIALECT='suhu';       // 目前方言：suhu | qingmo | suzhou | shanghai | pingtan
 var DLDATA=null;          // 非蘇滬方言的字表 {chars:{字:[[音標,註記],...]}}
 var DL_CACHE={};          // 各參考方言快取，避免重複抓取
+var WUPIN=null;           // ipa_wupin.csv 的聲母和韻母
 
 /* 使用者選定的讀音：key = 全域字元索引, value = {ci: 繁候選索引, ri: 讀音索引} */
 var picks={};
@@ -764,7 +781,9 @@ wu:{
   sub:'輸入漢字，輸出吳語讀音。五種方言可選：蘇滬混合腔、清末蘇州話、上海話、蘇州話、蘇州評彈音。字音即時取自字音站，本頁不自行推導。',
   m_han:'漢字拼音對照', m_py:'僅拼音',
   o_tone:'輸出帶調拼音', o_rom:'輸出拼音文',
-  o_chars:'輸出字音',
+  o_both:'輸出IPA與學堂式拼音', o_ipa:'輸出IPA', o_wupin:'輸出學堂式拼音',
+  missing_wupin:'「—」表示對照表暫無對應的學堂式拼音。點擊可查看原 IPA。',
+  wupin_error:'無法讀取學堂式拼音對照表，請重新整理頁面。仍可選擇輸出 IPA。',
   dialect:'方言：', phon_btn:'請撳箇搭以瞭解蘇滬混合腔', dl_suhu:'蘇滬混合腔', dl_qingmo:'清末蘇州話',
   dl_suzhou:'蘇州話', dl_shanghai:'上海話', dl_pingtan:'蘇州評彈音',
   dl_note:'五種方言各自獨立轉換，互不混用；此四種參考方言的字音原樣取自字音站。',
@@ -784,7 +803,7 @@ wu:{
   huhe:'河湖韻處理', huhe_default:'蘇滬混合腔默認', huhe_hu:'全走湖韻', huhe_he:'全走河韻',
   huhe_hint:'湖韻〔uᵝ〕與河韻〔əuᵝ〕是同一個音位的兩個音值變體。此設定優先於逐字默認音。',
   confirm:'確認', cancel:'取消',
-  copy_line:'複製', copy_all:'複製全文', copy_py:'複製全部拼音',
+  copy_line:'複製', copy_all:'複製全文', copy_py:'複製全部拼音', copy_readings:'複製全部讀音',
   copy_done:'已複製',
   seg_add_q:'在此加分詞？', seg_del_q:'刪除這條分詞？',
   seg_hint2:'拖動小豎槓可移動；右鍵刪除；點字與字之間可加分詞。',
@@ -797,7 +816,9 @@ en:{
   sub:'Enter Han characters to get their Wu language readings. Five dialects: common language, Late Qing Suzhounese, Shanghainese, Suzhounese, pingtan pronunciation. Readings come from the pronunciation database; nothing is derived here.',
   m_han:'Han + romanization', m_py:'Romanization only',
   o_tone:'With tone numbers', o_rom:'Orthographic romanization',
-  o_chars:'Show readings',
+  o_both:'IPA & Xuetang Pinyin', o_ipa:'IPA only', o_wupin:'Xuetang Pinyin only',
+  missing_wupin:'“—” means the table has no matching spelling. Click to see the original IPA.',
+  wupin_error:'Could not load the Xuetang Pinyin table. Reload the page or select IPA only.',
   dialect:'Dialect: ', phon_btn:'Click to learn about the common language', dl_suhu:'common language', dl_qingmo:'Late Qing Suzhounese',
   dl_suzhou:'Suzhounese', dl_shanghai:'Shanghainese', dl_pingtan:'pingtan pronunciation',
   dl_note:'Each dialect converts independently; the four reference dialects take readings verbatim from the pronunciation site.',
@@ -817,7 +838,7 @@ en:{
   huhe:'Hu/He finals', huhe_default:'Common language default', huhe_hu:'All Hu', huhe_he:'All He',
   huhe_hint:'Hu [uᵝ] and He [əuᵝ] are free variants of one phoneme. This overrides per-character defaults.',
   confirm:'Confirm', cancel:'Cancel',
-  copy_line:'Copy', copy_all:'Copy all', copy_py:'Copy romanization',
+  copy_line:'Copy', copy_all:'Copy all', copy_py:'Copy romanization', copy_readings:'Copy readings',
   copy_done:'Copied',
   seg_add_q:'Add a word break here?', seg_del_q:'Delete this word break?',
   seg_hint2:'Drag a bar to move it, right-click to delete, click between characters to add.',
@@ -830,7 +851,9 @@ ja:{
   sub:'漢字を入力すると呉越語の読みを出力します。方言は五種：共通語・清代末期の蘇州語・上海語・蘇州語・蘇州評弾音。字音は字音サイトのデータによるもので、本ページでは推導しません。',
   m_han:'漢字＋ローマ字', m_py:'ローマ字のみ',
   o_tone:'声調数字つき', o_rom:'正書法ローマ字',
-  o_chars:'字音を表示',
+  o_both:'IPAと学堂式ピンイン', o_ipa:'IPAのみ', o_wupin:'学堂式ピンインのみ',
+  missing_wupin:'「—」は対応する学堂式ピンインが表にないことを示します。クリックすると元のIPAを確認できます。',
+  wupin_error:'学堂式ピンインの対応表を読み込めません。再読み込みするか、IPAのみを選んでください。',
   dialect:'方言：', phon_btn:'共通語について詳しく見る', dl_suhu:'共通語', dl_qingmo:'清代末期の蘇州語',
   dl_suzhou:'蘇州語', dl_shanghai:'上海語', dl_pingtan:'蘇州評弾音',
   dl_note:'五つの方言はそれぞれ独立に変換します。参考方言の字音は字音サイトのままです。',
@@ -850,7 +873,7 @@ ja:{
   huhe:'湖韻／河韻の扱い', huhe_default:'共通語デフォルト', huhe_hu:'全て湖韻', huhe_he:'全て河韻',
   huhe_hint:'湖韻〔uᵝ〕と河韻〔əuᵝ〕は同一音素の自由変異です。この設定は字ごとの既定読みより優先されます。',
   confirm:'確認', cancel:'キャンセル',
-  copy_line:'コピー', copy_all:'全文コピー', copy_py:'ローマ字をコピー',
+  copy_line:'コピー', copy_all:'全文コピー', copy_py:'ローマ字をコピー', copy_readings:'読みをコピー',
   copy_done:'コピーしました',
   seg_add_q:'ここに分かち書きを追加しますか？', seg_del_q:'この分かち書きを削除しますか？',
   seg_hint2:'縦線をドラッグで移動、右クリックで削除、文字間をクリックで追加。',
@@ -860,7 +883,7 @@ function t(k){ return (I18N[lang]&&I18N[lang][k])||I18N.wu[k]||k; }
 
 function applyLang(){
   document.documentElement.lang = lang==='en'?'en':(lang==='ja'?'ja':'zh-Hant');
-  var ids={h1:'i-h1',sub:'i-sub',phon_btn:'i-phon-text',m_han:'m-han',m_py:'m-py',o_tone:'o-tone',o_rom:'o-rom',
+  var ids={h1:'i-h1',sub:'i-sub',phon_btn:'i-phon-text',m_han:'m-han',m_py:'m-py',
     go:'btnGo',clear:'btnClear',copy:'btnCopy',hint:'i-hint',out_title:'i-out-title',
     rules_title:'i-rules-title',stats_title:'i-stats-title',seg_hint:'segHint'};
   for(var k in ids){ var el=document.getElementById(ids[k]); if(el) el.textContent=t(k); }
@@ -1002,8 +1025,7 @@ function setMode(m){
 }
 function setOut(o){
   outMode=o;
-  document.querySelectorAll('[data-out]').forEach(function(b){
-    b.classList.toggle('on',b.dataset.out===o); });
+  syncOutButtons();
   updateSegVisibility();
   if(typeof refreshBubbles==='function') requestAnimationFrame(function(){ refreshBubbles(window.__bubblesReady===true); });
   if(document.getElementById('out').dataset.done==='1') doConvert();
@@ -1028,6 +1050,15 @@ function getJSON(u,fallback){
     if(!r.ok) throw new Error(u); return r.json();
   }).catch(function(){ if(fallback!==undefined) return fallback; throw new Error(u); });
 }
+function loadWupin(){
+  return fetch('data/ipa_wupin.csv',{cache:'no-cache'}).then(function(r){
+    if(!r.ok) throw new Error('ipa_wupin.csv');
+    return r.text();
+  }).then(parseWupin).catch(function(err){
+    console.warn(err);
+    return null;  // 對照表缺失時仍可使用原有 IPA 和蘇滬混合腔
+  });
+}
 function loadAll(){
   setSync('',t('sync_loading'));
   Promise.all([
@@ -1038,10 +1069,11 @@ function loadAll(){
     getJSON('data/meta.json',null),
     getJSON('data/rules.json',{}),
     getJSON('data/huhe.json',{}),
-    getJSON('data/variants.json',{})
+    getJSON('data/variants.json',{}),
+    loadWupin()
   ]).then(function(r){
     DICT=r[0]; DEFAULTS=r[1]; WORDS=r[2]; LEX=r[3]; META=r[4]; RULES=r[5];
-    HUHE=r[6]; VARIANTS=r[7];
+    HUHE=r[6]; VARIANTS=r[7]; WUPIN=r[8];
     LOADED=true; setSync('ok',t('sync_ok')); renderStats();
     checkUpstream();
     /* 還原上次選擇的方言（預設蘇滬混合腔） */
@@ -1124,6 +1156,7 @@ function isSuhu(){ return DIALECT==='suhu'; }
 
 function pickDialect(code){
   if(!DL_META[code] || code===DIALECT) return;
+  if(isSuhu() !== (code==='suhu')) outMode=code==='suhu'?'tone':'both';
   DIALECT=code;
   try{ localStorage.setItem('tsoewoe/dialect', code); }catch(e){}
   /* 清空使用者選擇，避免跨方言串音 */
@@ -1132,9 +1165,10 @@ function pickDialect(code){
     b.classList.toggle('on', b.dataset.dl===code);
   });
   syncDialectUI();
+  updateSegVisibility();
   if(typeof refreshBubbles==='function') requestAnimationFrame(function(){ refreshBubbles(window.__bubblesReady===true); });
   loadDialect(code).then(function(){
-    if(needSeg()) renderSegEditor();
+    if(DIALECT!==code) return;
     if(document.getElementById('out').dataset.done==='1') doConvert();
   });
 }
@@ -1143,12 +1177,13 @@ function loadDialect(code){
   if(code==='suhu' || DL_CACHE[code]){ DLDATA = (code==='suhu')?null:DL_CACHE[code]; return Promise.resolve(); }
   var meta=DL_META[code];
   if(!meta||!meta.file) return Promise.resolve();
+  DLDATA=null;
   setSync('', t('sync_loading'));
   return getJSON(meta.file, null).then(function(d){
-    if(d){ DL_CACHE[code]=d; if(DIALECT===code) DLDATA=d; }
-    setSync('ok', t('sync_ok'));
-  }).catch(function(){
-    setSync('warn', t('sync_fail'));
+    if(d) DL_CACHE[code]=d;
+    if(DIALECT!==code) return;
+    DLDATA=d;
+    setSync(d?'ok':'warn', t(d?'sync_ok':'sync_fail'));
   });
 }
 
@@ -1160,26 +1195,75 @@ function syncDialectUI(){
     var b=document.getElementById('d-'+c);
     if(b) b.textContent=t(DL_META[c].key);
   });
-  /* 輸出格式：蘇滬混合腔有「帶調拼音／拼音文」，其餘四種只有「輸出字音」 */
-  var oTone=document.getElementById('o-tone');
-  var oRom=document.getElementById('o-rom');
-  if(isSuhu()){
-    if(oTone) oTone.textContent=t('o_tone');
-    if(oRom){
-      oRom.textContent=t('o_rom');
-      oRom.style.display='';
-      oRom.classList.remove('disabled');
-    }
-    var hb=document.getElementById('h-btn');
-    if(hb){ hb.style.display=''; hb.classList.remove('disabled'); }
-  }else{
-    /* 非蘇滬：第一顆改成「輸出字音」，第二顆（拼音文）隱藏 */
-    if(oTone) oTone.textContent=t('o_chars');
-    if(oRom){ oRom.style.display='none'; oRom.classList.remove('on'); }
-    outMode='tone';
-    var hb2=document.getElementById('h-btn');
-    if(hb2){ hb2.style.display='none'; }
+  document.getElementById('h-btn').style.display=isSuhu()?'':'none';
+  document.querySelectorAll('[data-out]').forEach(function(b){
+    b.textContent=t('o_'+b.dataset.out);
+  });
+  syncOutButtons();
+}
+
+function syncOutButtons(){
+  var group=document.querySelector('[data-seg="out"]');
+  group.classList.toggle('dialect-output',!isSuhu());
+  group.querySelectorAll('[data-out]').forEach(function(b){
+    var o=b.dataset.out;
+    b.hidden=isSuhu() !== (o==='tone'||o==='rom');
+    b.classList.toggle('on',o===outMode);
+    b.setAttribute('aria-pressed',String(o===outMode));
+  });
+}
+
+/* ============================ 學堂式拼音 ============================ */
+/* 表和字典可分別使用合字、分寫或組合附加符號。只規範查表鍵，原 IPA 照錄。 */
+function ipaKey(s){
+  return s.normalize('NFC').replace(/ɡ/g,'g').replace(/ʨ/g,'tɕ').replace(/ʥ/g,'dʑ')
+    .replace(/ʦ/g,'ts').replace(/ʣ/g,'dz').replace(/ʧ/g,'tʃ').replace(/ʤ/g,'dʒ');
+}
+
+function parseWupin(csv){
+  /* 兩欄純文字，第一行是欄名，空行之前為聲母、之後為韻母。
+     m / n / ŋ 同時出現在兩段，不能把聲母當作任意可拼接的韻母。 */
+  var initials=new Map(), finals=new Map(), part=initials;
+  csv.trim().split(/\r?\n/).slice(1).forEach(function(line){
+    if(!line.trim() || line.trim()===','){ part=finals; return; }
+    var cells=line.split(',');
+    if(cells.length!==2 || !cells[0].trim() || !cells[1].trim()) throw new Error('ipa_wupin.csv: '+line);
+    part.set(ipaKey(cells[0].trim()),cells[1].trim());
+  });
+  if(!initials.size || !finals.size) throw new Error('ipa_wupin.csv: missing section');
+  return {
+    initials:Array.from(initials).sort(function(a,b){return b[0].length-a[0].length;}),
+    finals:finals
+  };
+}
+
+function spellSyllable(key){
+  if(WUPIN.finals.has(key)) return WUPIN.finals.get(key);
+  for(var pair of WUPIN.initials){
+    if(!key.startsWith(pair[0])) continue;
+    var rest=key.slice(pair[0].length);
+    if(WUPIN.finals.has(rest)) return pair[1]+WUPIN.finals.get(rest);
   }
+  return null;
+}
+
+function toWupin(ipa){
+  if(!WUPIN) return '—';
+  /* 蘇州話有「男:… 女:…」，上海話有共用末尾調號的並列音值（如 ioŋ/yŋ5）。 */
+  return ipa.replace(/[^男女:：\s]+/g,function(group){
+    var sharedTone=group.match(/\d*$/)[0];
+    return group.split('/').map(function(syl){
+      var tone=syl.match(/\d*$/)[0];
+      var key=ipaKey(syl.slice(0,syl.length-tone.length));
+      var spelling=spellSyllable(key);
+      if(!spelling){
+        /* 先用表中完整音值，查無對應時再去除成音節等附加標記。 */
+        var base=key.replace(/[\u0329\u030dᵝᶽˠ]/g,'');
+        if(base!==key) spelling=spellSyllable(base);
+      }
+      return spelling ? spelling+(tone||sharedTone) : '—';
+    }).join('/');
+  });
 }
 
 /* ============================ 讀音 ============================ */
@@ -1713,6 +1797,24 @@ function closeConfirm(){
 }
 
 /* ============================ 轉換 ============================ */
+/* 同一個字的 IPA 和吳拼共用一個可點擊的單元，換行時也不拆開。 */
+function renderDialectReading(token,r){
+  function addLine(cls,text){
+    var line=document.createElement('span');
+    line.className=cls;
+    line.textContent=text;
+    token.appendChild(line);
+  }
+  var ipa=r.ok?r.ipa:'xxxx0';
+  if(outMode!=='wupin') addLine('ipa',ipa);
+  if(outMode!=='ipa'){
+    var spelling=r.ok?toWupin(ipa):'xxxx0';
+    var missing=spelling.includes('—');
+    addLine(missing?'wupin unmapped':'wupin',spelling);
+    if(missing) token.title=ipa;
+  }
+}
+
 function doConvert(){
   if(!LOADED){ setSync('warn',t('sync_fail')); return; }
   var text=needSeg()?lastText:document.getElementById('src').value;
@@ -1826,39 +1928,9 @@ function doConvert(){
           }
         });
       }
-    } else if(!isSuhu()){
-      /* 非蘇滬混合腔：直接輸出字音站的音標（「輸出字音」模式） */
-      var pos3=0;
-      words.forEach(function(word){
-        var wspan=document.createElement('span');
-        wspan.className='tokword';
-        for(var i=0;i<word.length;i++){
-          var it=plan[pos3+i];
-          if(!it){ continue; }
-          if(!it.isHan){
-            var pp=document.createElement('span');
-            pp.className='punct-tok'; pp.textContent=it.ch;
-            wspan.appendChild(pp); continue;
-          }
-          var rr=it.res;
-          var ss=document.createElement('span');
-          ss.className='tok';
-          if(!rr.ok){
-            ss.classList.add('miss');
-            ss.textContent='xxxx0';
-          }else{
-            ss.textContent=rr.syl;
-            if(rr.multi){ ss.classList.add('var'); varCount++; }
-            if(picks[it.idx]) ss.classList.add('picked');
-            (function(ii,sx){ ss.onclick=function(ev){ ev.stopPropagation(); openPop(ii,sx); }; })(it.idx,ss);
-          }
-          wspan.appendChild(ss);
-        }
-        pyline.appendChild(wspan);
-        pos3+=word.length;
-      });
     } else {
-      /* 帶調拼音：逐字輸出，可點 */
+      /* 帶調拼音、IPA 和學堂式拼音共用逐字選音。 */
+      if(!isSuhu()) pyline.classList.add('dialect',outMode==='both'?'paired':outMode+'-only');
       var pos2=0;
       words.forEach(function(word){
         var wspan=document.createElement('span');
@@ -1874,13 +1946,12 @@ function doConvert(){
           var r=it.res;
           var s=document.createElement('span');
           s.className='tok';
+          if(isSuhu()) s.textContent=r.ok?r.syl:'xxxx0';
+          else renderDialectReading(s,r);
           if(!r.ok){
-            /* 該方言未收：拼音行顯示 xxxx0（標紅） */
             s.classList.add('miss');
-            s.textContent='xxxx0';
           }
           else{
-            s.textContent=r.syl;
             if(r.multi){ s.classList.add('var'); varCount++; }
             if(picks[it.idx]) s.classList.add('picked');
             (function(ii,ss){ s.onclick=function(ev){ ev.stopPropagation(); openPop(ii,ss); }; })(it.idx,s);
@@ -1902,6 +1973,7 @@ function doConvert(){
     tips.push('<b>'+esc(uniq.join('、'))+'</b> '+esc(t('no_read')));
   }
   if(varCount) tips.push(esc(t('var_hint'))+' '+esc(t('note_choosing')));
+  if(outEl.querySelector('.unmapped')) tips.push(esc(t(WUPIN?'missing_wupin':'wupin_error')));
   if(tips.length){
     var nb=document.createElement('div');
     nb.className='notebar warn';
@@ -1923,22 +1995,35 @@ function doConvert(){
   bar.className='outbar';
   bar.innerHTML='<div class="ob-left"><button class="primary" id="copyAll">'
     + esc(t('copy_all')) + '</button></div>'
-    + '<div class="ob-right"><button id="copyPy">' + esc(t('copy_py')) + '</button></div>';
+    + '<div class="ob-right"><button id="copyPy">' + esc(t(isSuhu()?'copy_py':'copy_readings')) + '</button></div>';
   outEl.appendChild(bar);
   bar.querySelector('#copyAll').onclick=function(){ copyFull(this); };
   bar.querySelector('#copyPy').onclick=function(){ copyPinyinOnly(this); };
 }
 
 /* ============================ 複製 ============================
-   格式固定為「一行漢字、一行拼音」，保留換行。
+   每句按漢字、IPA、拼音的顯示順序分行，避免逐字交錯複製。
    資料直接從已渲染的 DOM 取，確保反映使用者當場選定的字音。
    ------------------------------------------------------------------- */
+function readingText(py){
+  if(!py.classList.contains('dialect')) return py.innerText.replace(/\u00a0/g,' ').trim();
+  var rows=py.classList.contains('paired')?['ipa','wupin']:
+    [py.classList.contains('ipa-only')?'ipa':'wupin'];
+  return rows.map(function(cls){
+    return Array.from(py.querySelectorAll('.tokword'),function(word){
+      return Array.from(word.querySelectorAll('.'+cls+',.punct-tok'),function(tok){
+        return tok.textContent;
+      }).join('');
+    }).join(' ').trim();
+  }).join('\n');
+}
+
 function sentenceText(div){
   var han=div.querySelector('.hanline');
   var py=div.querySelector('.pyline');
   var lines=[];
   if(han) lines.push(han.innerText.replace(/\u00a0/g,' ').trim());
-  if(py) lines.push(py.innerText.replace(/\u00a0/g,' ').trim());
+  if(py) lines.push(readingText(py));
   /* 「僅拼音」模式沒有漢字行，就只有拼音 */
   return lines.filter(function(x){ return x.length>0; }).join('\n');
 }
@@ -1965,7 +2050,7 @@ function copyPinyinOnly(btn){
   Array.prototype.forEach.call(out.querySelectorAll('.sent'), function(div){
     var py=div.querySelector('.pyline');
     if(py){
-      var txt=py.innerText.replace(/\u00a0/g,' ').trim();
+      var txt=readingText(py);
       if(txt) lines.push(txt);
     }
   });
@@ -2059,6 +2144,7 @@ function openPop(idx,anchor){
     var p=picks[idx]||{};
     var curCi=(p.ci!==undefined&&p.ci<cands.length)?p.ci:0;
     var curRi=p.ri;
+    if(curRi===undefined && !isSuhu()) curRi=0;
     if(curRi===undefined){
       /* 預設選中：先看逐字預設音，简体字用它繁体对应的預設 */
       var def=DEFAULTS[cands[curCi].ch];
@@ -2074,7 +2160,7 @@ function openPop(idx,anchor){
         /* 蘇滬混合腔的讀音是 [音節,音標,註記] 三元組；其餘四種方言是
            [音標,註記] 兩元組（音標本身含調），欄位含義不同，分開渲染。 */
         var isDl=!isSuhu();
-        var syl=isDl?null:rd[0];
+        var syl=isDl?(outMode==='ipa'?null:toWupin(rd[0])):rd[0];
         var ipa=isDl?rd[0]:rd[1];
         var note=isDl?(rd[1]||''):(rd[2]||'');
         var pos=(!isDl && DICT.pos && DICT.pos[syl])||'';
@@ -2082,7 +2168,7 @@ function openPop(idx,anchor){
         row.className='row';
         if(ci===curCi&&ri===curRi) row.classList.add('sel');
         var h='';
-        if(!isDl) h+='<span class="syl">'+esc(syl)+'</span>';
+        if(syl) h+='<span class="syl">'+esc(syl)+'</span>';
         h+='<span class="ipa">['+esc(ipa)+']</span>';
         if(pos) h+='<span class="pos">'+esc(pos)+'</span>';
         if(!isDl && !/[0-9]$/.test(syl)) h+='<span class="note">'+esc(t('note_untone'))+'</span>';
