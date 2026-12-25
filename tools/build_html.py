@@ -542,6 +542,14 @@ footer a:hover{text-decoration:underline;}
 /* ───── Responsive ───── */
 @media (min-width:1000px){
   .modes:not(.reference) .mode-btn{padding:0 10px;}
+  .modes.suhu{display:grid;grid-template-columns:auto auto;justify-content:start;align-items:center;gap:10px;}
+  .modes.suhu [data-seg="mode"]{grid-column:1;grid-row:1;}
+  .modes.suhu [data-seg="out"]{grid-column:2;grid-row:1;}
+  .modes.suhu [data-seg="format"]{grid-column:1;grid-row:2;}
+  .modes.suhu .huhe{grid-column:2;grid-row:2;justify-self:start;}
+}
+@media (max-width:389px){
+  .modes.reference .dialect-output .mode-btn{min-height:58px;}
 }
 @media (max-width:999px){
   header.top{
@@ -791,7 +799,7 @@ wu:{
   sub:'輸入漢字，輸出吳語讀音。五種方言可選：蘇滬混合腔、清末蘇州話、上海話、蘇州話、蘇州評彈音。字音即時取自字音站，本頁不自行推導。',
   m_han:'漢字拼音對照', m_py:'僅拼音',
   o_tone:'輸出帶調拼音', o_rom:'輸出拼音文', o_chars:'輸出字音',
-  o_both:'輸出IPA與學堂式拼音', o_ipa:'輸出IPA', o_wupin:'輸出學堂式拼音',
+  o_both:'輸出IPA與學堂式拼音', o_ipa:'輸出IPA', o_wupin:'輸出學堂式拼音', format_label:'顯示格式',
   missing_wupin:'「—」表示對照表暫無對應的學堂式拼音。點擊可查看原 IPA。',
   wupin_error:'無法讀取學堂式拼音對照表，請重新整理頁面。仍可選擇輸出 IPA。',
   dialect:'方言：', phon_btn:'請撳箇搭以瞭解蘇滬混合腔', dl_suhu:'蘇滬混合腔', dl_qingmo:'清末蘇州話',
@@ -826,7 +834,7 @@ en:{
   sub:'Enter Han characters to get their Wu language readings. Five dialects: common language, Late Qing Suzhounese, Shanghainese, Suzhounese, pingtan pronunciation. Readings come from the pronunciation database; nothing is derived here.',
   m_han:'Han + romanization', m_py:'Romanization only',
   o_tone:'With tone numbers', o_rom:'Orthographic romanization', o_chars:'Show readings',
-  o_both:'IPA & Xuetang Pinyin', o_ipa:'IPA only', o_wupin:'Xuetang Pinyin only',
+  o_both:'IPA & Xuetang Pinyin', o_ipa:'IPA only', o_wupin:'Xuetang Pinyin only', format_label:'Display format',
   missing_wupin:'“—” means the table has no matching spelling. Click to see the original IPA.',
   wupin_error:'Could not load the Xuetang Pinyin table. Reload the page or select IPA only.',
   dialect:'Dialect: ', phon_btn:'Click to learn about the common language', dl_suhu:'common language', dl_qingmo:'Late Qing Suzhounese',
@@ -861,7 +869,7 @@ ja:{
   sub:'漢字を入力すると呉越語の読みを出力します。方言は五種：共通語・清代末期の蘇州語・上海語・蘇州語・蘇州評弾音。字音は字音サイトのデータによるもので、本ページでは推導しません。',
   m_han:'漢字＋ローマ字', m_py:'ローマ字のみ',
   o_tone:'声調数字つき', o_rom:'正書法ローマ字', o_chars:'字音を表示',
-  o_both:'IPAと学堂式ピンイン', o_ipa:'IPAのみ', o_wupin:'学堂式ピンインのみ',
+  o_both:'IPAと学堂式ピンイン', o_ipa:'IPAのみ', o_wupin:'学堂式ピンインのみ', format_label:'表示形式',
   missing_wupin:'「—」は対応する学堂式ピンインが表にないことを示します。クリックすると元のIPAを確認できます。',
   wupin_error:'学堂式ピンインの対応表を読み込めません。再読み込みするか、IPAのみを選んでください。',
   dialect:'方言：', phon_btn:'共通語について詳しく見る', dl_suhu:'共通語', dl_qingmo:'清代末期の蘇州語',
@@ -1152,7 +1160,7 @@ function syncHuheUI(){
   var cur = huheMode==='default' ? '' : (huheMode==='hu'?'〔湖〕':'〔河〕');
   document.getElementById('huheCur').textContent=cur;
   document.getElementById('h-btn').classList.toggle('on', huheMode!=='default');
-  if(window.__bubblesReady) requestAnimationFrame(function(){ refreshBubbles(false); });
+  if(window.__bubblesReady) requestAnimationFrame(function(){ refreshBubbles(true); });
 }
 
 /* ============================ 方言切換 ============================
@@ -1204,7 +1212,9 @@ function loadDialect(code){
     if(d && (!meta.wupin || d.wupin)) DL_CACHE[code]=d;
     if(DIALECT!==code) return;
     DLDATA=d;
-    setSync(d?'ok':'warn', t(d?'sync_ok':'sync_fail'));
+    if(!d) setSync('warn', t('sync_fail'));
+    else if(meta.wupin && !d.wupin) setSync('warn', t('wupin_error'));
+    else setSync('ok', t('sync_ok'));
   });
 }
 
@@ -1217,9 +1227,11 @@ function syncDialectUI(){
     if(b) b.textContent=t(DL_META[c].key);
   });
   document.getElementById('h-btn').style.display=isSuhu()?'':'none';
-  document.querySelector('.modes').classList.toggle('reference',!isSuhu() && hasSpelling());
+  var modesEl=document.querySelector('.modes');
+  modesEl.classList.toggle('reference',!isSuhu() && hasSpelling());
+  modesEl.classList.toggle('suhu',isSuhu());
   document.querySelector('[data-seg="format"]').hidden=!hasSpelling();
-  document.querySelector('[data-seg="format"]').setAttribute('aria-label',t('o_chars'));
+  document.querySelector('[data-seg="format"]').setAttribute('aria-label',t('format_label'));
   document.querySelectorAll('[data-out],[data-format]').forEach(function(b){
     b.textContent=t('o_'+(b.dataset.out||b.dataset.format));
     if(b.dataset.out) b.hidden=isSuhu()===(b.dataset.out==='chars');
@@ -2380,16 +2392,6 @@ def main():
     else:
         print("  (no fonts/fontface.css — 先跑 make_font.py)", file=sys.stderr)
 
-    extra_face = ('@font-face{font-family:"LXGW WenKai";font-style:normal;font-weight:400;font-display:swap;'
-        'src:local("LXGW WenKai"),local("霞鶩文楷"),url("fonts/wk-phon.woff2") format("woff2");'
-        'unicode-range:U+00B2,U+00B3,U+00B9,U+00E0,U+00E1,U+00E2,U+00E3,U+00EC,U+00EE,U+00F8,U+00F9,U+00FB,'
-        'U+0101,U+011B,U+014B,U+01CE,U+01DC,U+01F0,U+0251,U+0254,U+0255,U+0261,U+0264,U+0266,U+026A,'
-        'U+026F,U+0272,U+027F,U+0291,U+0294,U+02AE,U+02B0,U+0303,U+031D,U+031E,U+0329,U+1D5D,U+1DBD,'
-        'U+2013,U+2018,U+2019,U+201C,U+201D,U+2074}')
-    if fontface:
-        fontface = fontface + "\n" + extra_face
-    else:
-        fontface = extra_face
     phon_dict = {}
     for _l in ("wu", "en", "ja"):
         with open(os.path.join(ROOT, "data", "phon_%s.html" % _l), encoding="utf-8") as _f:
