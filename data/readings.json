@@ -3895,6 +3895,15 @@
 "source":"db-order",
 "excluded_sh":[]
 },
+"圐":{
+"order":[
+"khu1",
+"khou1"
+],
+"chosen":"khu1",
+"source":"db-order",
+"excluded_sh":[]
+},
 "苦":{
 "order":[
 "khu3",
