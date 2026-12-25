@@ -1,13 +1,19 @@
 {
  "ui": {
-  "chars": 832,
-  "codepoints": 829,
+  "chars": 869,
+  "codepoints": 866,
   "mb": 0.16
  },
  "dict": {
-  "chars": 11259,
-  "codepoints": 11079,
-  "mb": 2.69
+  "chars": 11356,
+  "codepoints": 11170,
+  "mb": 2.71
+ },
+ "phon": {
+  "chars": 48,
+  "codepoints": 46,
+  "mb": 0.0,
+  "missing_from_source": "ᵝᶽ"
  },
  "ext": {
   "codepoints": 44343,
