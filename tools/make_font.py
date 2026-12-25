@@ -33,7 +33,12 @@ ROOT = os.path.dirname(HERE)
 DATA = os.path.join(ROOT, "data")
 OUT = os.path.join(ROOT, "fonts")
 
-SRC = r"D:\Wu\NetDisk Download\lxgw-wenkai-v1.530\lxgw-wenkai-v1.530\LXGWWenKai-Regular.ttf"
+_SRC_DEFAULT = r"D:\Wu\NetDisk Download\lxgw-wenkai-v1.530\lxgw-wenkai-v1.530\LXGWWenKai-Regular.ttf"
+SRC = os.environ.get("LXGW_WENKAI_SRC") or _SRC_DEFAULT
+if not os.path.exists(SRC):
+    _alt = r"D:\deepseekharness\PiliBabel\assets\fonts\LXGWWenKai-Regular.ttf"
+    if os.path.exists(_alt):
+        SRC = _alt
 
 BASE_ARGS = [
     "--flavor=woff2", "--no-hinting", "--desubroutinize", "--layout-features=",
@@ -145,6 +150,46 @@ def collect_dict_chars():
     return {c for c in chars if isinstance(c, str) and len(c) == 1}
 
 
+def collect_phon_chars():
+    """音標字集：方言 IPA、吳拼對照表、音系表用到嘅非 CJK 音標字符。"""
+    chars = set()
+    def take(s):
+        for ch in s:
+            o = ord(ch)
+            if 0x80 <= o <= 0x036F or 0x1D00 <= o <= 0x1DBF or 0x2070 <= o <= 0x209F:
+                chars.add(ch)
+    for name in ("dialect_qingmo.json", "dialect_suzhou.json",
+                 "dialect_shanghai.json", "dialect_pingtan.json"):
+        p = os.path.join(DATA, name)
+        if not os.path.exists(p):
+            continue
+        d = json.load(open(p, encoding="utf-8"))
+        for rs in (d.get("chars") or {}).values():
+            for r in rs:
+                if isinstance(r, list) and r and isinstance(r[0], str):
+                    take(r[0])
+    p = os.path.join(DATA, "DB_suhu.json")
+    if os.path.exists(p):
+        d = json.load(open(p, encoding="utf-8"))
+        if isinstance(d, list):
+            for item in d:
+                for r in (item.get("meaning") or []):
+                    if isinstance(r, list) and len(r) > 1 and isinstance(r[1], str):
+                        take(r[1])
+    for name in ("shanghai.csv", "suzhou.csv"):
+        p = os.path.join(ROOT, "ipa_wupin", name)
+        if os.path.exists(p):
+            take(open(p, encoding="utf-8").read())
+    for name in ("phon_wu.html", "phon_en.html", "phon_ja.html"):
+        p = os.path.join(DATA, name)
+        if os.path.exists(p):
+            take(re.sub(r"<[^>]+>", "", open(p, encoding="utf-8").read()))
+    src = os.path.join(HERE, "build_html.py")
+    if os.path.exists(src):
+        take(open(src, encoding="utf-8").read())
+    return chars
+
+
 def subset_to(chars, dest, label):
     chars = {c for c in chars if c and c.strip()}
     tmp = os.path.join(OUT, "_tmp.txt")
@@ -167,13 +212,18 @@ def main():
     print("· 收集字集")
     ui = collect_ui_chars()
     dic = collect_dict_chars()
+    phon = collect_phon_chars()
     src_cmap = cmap_codepoints(SRC)
-    print(f"  首屏字集 {len(ui)} 字｜字典字集 {len(dic)} 字｜源字體 {len(src_cmap)} 碼位")
+    print(f"  首屏字集 {len(ui)} 字｜字典字集 {len(dic)} 字｜音標字集 {len(phon)} 字｜源字體 {len(src_cmap)} 碼位")
 
     print("· 子集化")
     ui_cps = subset_to(ui, os.path.join(OUT, "wk-ui.woff2"), "首屏")
     dict_only = dic - {chr(c) for c in ui_cps}
     dict_cps = subset_to(dict_only, os.path.join(OUT, "wk-dict.woff2"), "字典")
+    phon_only = phon - {chr(c) for c in (ui_cps | dict_cps)}
+    phon_cps = subset_to(phon_only, os.path.join(OUT, "wk-phon.woff2"), "音標")
+    phon_gone = sorted(c for c in phon if ord(c) not in src_cmap)
+    print(f"  音標源字體本身缺少：{''.join(phon_gone) or '無'}")
 
     # 完整回退片：源字體 CJK 區段全部字形（不扣除前兩片，改介面時不必重跑）
     ext_cps_src = sorted(c for c in src_cmap if c >= EXT_MIN_CP)
@@ -188,9 +238,9 @@ def main():
 
     # ---- 覆蓋率自檢 ----
     print("· 覆蓋率自檢")
-    covered = ui_cps | dict_cps
+    covered = ui_cps | dict_cps | phon_cps
     # 只保留單一字元（字典裡有多字詞條，不能拿來查 cmap）
-    page_chars = {c for c in (ui | dic) if isinstance(c, str) and len(c) == 1}
+    page_chars = {c for c in (ui | dic | phon) if isinstance(c, str) and len(c) == 1}
     need = {c for c in page_chars if ord(c) in src_cmap}
     missing = sorted(c for c in need if ord(c) not in covered and ord(c) < EXT_MIN_CP)
     print(f"  頁面需要且源字體有 {len(need)} 字；前兩片未覆蓋（非 CJK）{len(missing)} 個")
@@ -212,6 +262,7 @@ def main():
     for name, cps, fam in (
         ("wk-ui", ui_cps, "LXGW WenKai"),
         ("wk-dict", dict_cps, "LXGW WenKai"),
+        ("wk-phon", phon_cps, "LXGW WenKai"),
         ("wk-ext", ext_cps, "LXGW WenKai Fallback"),
     ):
         rng = ",".join(compact_ranges(cps))
@@ -230,6 +281,9 @@ def main():
                "mb": round(os.path.getsize(os.path.join(OUT, "wk-ui.woff2"))/1048576, 2)},
         "dict": {"chars": len(dict_only), "codepoints": len(dict_cps),
                  "mb": round(os.path.getsize(os.path.join(OUT, "wk-dict.woff2"))/1048576, 2)},
+        "phon": {"chars": len(phon_only), "codepoints": len(phon_cps),
+                 "mb": round(os.path.getsize(os.path.join(OUT, "wk-phon.woff2"))/1048576, 2),
+                 "missing_from_source": "".join(phon_gone)},
         "ext": {"codepoints": len(ext_cps),
                 "mb": round(os.path.getsize(os.path.join(OUT, "wk-ext.woff2"))/1048576, 2)},
         "kana": f"{len(have_kana)}/{len(kana)}",
@@ -238,7 +292,7 @@ def main():
     json.dump(report, open(os.path.join(OUT, "font_report.json"), "w", encoding="utf-8"),
               ensure_ascii=False, indent=1)
     print("  完成，報告寫入 fonts/font_report.json")
-    print(f"  總計 {report['ui']['mb']+report['dict']['mb']+report['ext']['mb']:.2f} MB")
+    print(f"  總計 {report['ui']['mb']+report['dict']['mb']+report['phon']['mb']+report['ext']['mb']:.2f} MB")
 
 
 if __name__ == "__main__":
